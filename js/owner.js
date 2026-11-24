@@ -1,0 +1,436 @@
+/**
+ * KlinLaundry v2.0 - Owner / Admin Dashboard Portal
+ * Daily turnover metrics, interactive SVG revenue chart, cash vs non-cash breakdown,
+ * service catalog manager, and status audit trail.
+ */
+
+import { store, realtimeBus, showAppError, formatOrderStatus, escapeHtml } from './store.js';
+
+export class OwnerPortal {
+  constructor(containerId) {
+    this.container = document.getElementById(containerId);
+    this.isActive = false;
+
+    realtimeBus.on('data_refreshed', () => {
+      if (this.isActive) this.render();
+    });
+  }
+
+  render() {
+    if (!this.container) return;
+
+    const metrics = store.getRevenueMetrics();
+    const services = store.getServices();
+    const orders = store.getOrders();
+    const staffRequests = store.getStaffAccessRequests();
+    const staffRequestError = store.hasStaffAccessRequestError();
+    const businessSettings = store.getBusinessSettings() || {};
+
+    const paymentTotal = metrics.cashTotal + metrics.nonCashTotal;
+    const cashRatio = paymentTotal > 0 ? Math.round((metrics.cashTotal / paymentTotal) * 100) : 0;
+    const nonCashRatio = paymentTotal > 0 ? 100 - cashRatio : 0;
+
+    this.container.innerHTML = `
+      <div class="owner-wrapper">
+        <!-- Header -->
+        <div class="cashier-dashboard-header">
+          <div>
+            <h2 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 1.3rem;">📊</span> Dashboard Pemilik Usaha
+            </h2>
+            <p style="font-size: 0.78rem; color: var(--text-muted);">
+              Pemantauan omzet harian, grafik performa, dan manajemen katalog layanan.
+            </p>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn-primary" id="btn-add-service-modal">
+              ➕ Tambah Layanan
+            </button>
+            <button class="btn-secondary" id="btn-export-report">
+              📄 Ekspor Laporan
+            </button>
+          </div>
+        </div>
+
+        <section class="active-order-card staff-access-requests-card">
+          <div class="staff-requests-heading">
+            <div>
+              <h3>Akun kasir & pemilik</h3>
+              <p>Tinjau pendaftaran dan setujui jenis akun sebelum staf dapat masuk.</p>
+            </div>
+            <span class="staff-request-count">${staffRequestError ? 'Gagal dimuat' : `${staffRequests.length} menunggu`}</span>
+          </div>
+          ${staffRequests.length ? `
+            <div class="staff-request-list">
+              ${staffRequests.map(request => {
+                const roleLabel = request.requested_role === 'admin' ? 'Pemilik' : 'Kasir';
+                const createdAt = request.created_at
+                  ? new Date(request.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
+                  : 'Baru saja';
+                return `
+                  <div class="staff-request-row">
+                    <div class="staff-request-identity">
+                      <strong>${escapeHtml(request.full_name || 'Pengguna Google')}</strong>
+                      <span>${escapeHtml(request.email || '')}</span>
+                      <small>Meminta akses ${roleLabel} · ${escapeHtml(createdAt)}</small>
+                    </div>
+                    <div class="staff-request-actions">
+                      <button type="button" class="btn-secondary btn-review-staff-access" data-request-id="${escapeHtml(request.request_id)}" data-approve="false">Tolak</button>
+                      <button type="button" class="btn-primary btn-review-staff-access" data-request-id="${escapeHtml(request.request_id)}" data-approve="true">Setujui ${roleLabel}</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `<p class="staff-requests-empty">${staffRequestError ? `Tidak dapat memuat permintaan. Pastikan migrasi 20261019040000 sudah dijalankan. Detail: ${escapeHtml(staffRequestError)}` : 'Belum ada permintaan akun staf yang menunggu.'}</p>`}
+        </section>
+
+        <section class="active-order-card owner-business-settings-card">
+          <div style="margin-bottom: 12px;">
+            <h3 style="font-size: 1.05rem; font-weight: 800;">Informasi usaha</h3>
+            <p style="font-size: 0.78rem; color: var(--text-muted);">Kontak WhatsApp ini dipakai pada tautan bantuan di halaman pelanggan. Gunakan nomor Indonesia, misalnya 081234567890.</p>
+          </div>
+          <form id="form-business-settings" class="pos-form-container">
+            <div class="form-group">
+              <label for="business-name-input">Nama usaha</label>
+              <input id="business-name-input" name="businessName" maxlength="120" required value="${escapeHtml(businessSettings.business_name || '')}">
+            </div>
+            <div class="form-group">
+              <label for="business-phone-input">Nomor telepon</label>
+              <input id="business-phone-input" name="phone" type="tel" maxlength="30" value="${escapeHtml(businessSettings.phone || '')}">
+            </div>
+            <div class="form-group">
+              <label for="business-whatsapp-input">Nomor WhatsApp</label>
+              <input id="business-whatsapp-input" name="whatsapp" type="tel" maxlength="30" value="${escapeHtml(businessSettings.whatsapp || '')}">
+            </div>
+            <div class="form-group">
+              <label for="business-address-input">Alamat</label>
+              <input id="business-address-input" name="address" maxlength="500" value="${escapeHtml(businessSettings.address || '')}">
+            </div>
+            <div class="form-group">
+              <label for="business-hours-input">Jam operasional</label>
+              <input id="business-hours-input" name="openHours" maxlength="120" value="${escapeHtml(businessSettings.open_hours || '')}">
+            </div>
+            <button type="submit" class="btn-primary" id="btn-save-business-settings">Simpan informasi usaha</button>
+          </form>
+        </section>
+
+        <div class="main-viewport owner-dashboard-content" style="padding-top: 4px;">
+          <!-- KPI Summary Cards -->
+          <div class="stats-cards-grid">
+            <div class="stat-card">
+              <div class="stat-card-title">Pembayaran Masuk Hari Ini</div>
+              <div class="stat-card-val" style="color: var(--primary);">
+                Rp ${metrics.todayRevenue.toLocaleString('id-ID')}
+              </div>
+              <div class="stat-card-trend">
+                <span>Pembayaran tercatat di Supabase</span>
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-card-title">Pesanan Hari Ini</div>
+              <div class="stat-card-val">
+                ${metrics.totalOrdersToday} Nota
+              </div>
+              <div style="font-size: 0.72rem; color: var(--text-muted);">
+                Tidak termasuk pesanan yang dibatalkan
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-card-title">Cucian Dalam Proses</div>
+              <div class="stat-card-val" style="color: #d97706;">
+                ${metrics.inProgressCount} Cucian
+              </div>
+              <div style="font-size: 0.72rem; color: var(--text-muted);">
+                Antrean, dicuci, dikeringkan, disetrika
+              </div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-card-title">Siap Diambil</div>
+              <div class="stat-card-val" style="color: var(--success);">
+                ${metrics.readyCount} Selesai
+              </div>
+              <div style="font-size: 0.72rem; color: var(--success); font-weight: 600;">
+                Menunggu pelanggan
+              </div>
+            </div>
+          </div>
+
+          <!-- Revenue Trend Chart (SVG) -->
+          <div class="chart-container-card">
+            <div class="chart-header">
+              <div>
+                <h3>Grafik Tren Pendapatan 7 Hari Terakhir</h3>
+                <p style="font-size: 0.78rem; color: var(--text-muted);">Nilai nota berdasarkan tanggal pesanan</p>
+              </div>
+              <div style="font-weight: 800; font-size: 0.95rem; color: var(--primary);">
+                Minggu Berjalan
+              </div>
+            </div>
+
+            <div class="svg-chart-box">
+              ${this.renderSvgChart(metrics.days, metrics.revenueTrend)}
+            </div>
+          </div>
+
+          <!-- Cash vs Non-Cash Recap -->
+          <div class="cash-recap-box">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-weight: 800; font-size: 0.88rem;">Rekap Kas & Pembayaran</span>
+              <span style="font-size: 0.8rem; font-weight: 700; color: var(--primary);">
+                Total: Rp ${(metrics.cashTotal + metrics.nonCashTotal).toLocaleString('id-ID')}
+              </span>
+            </div>
+            <div class="cash-recap-bar-track">
+              <div class="cash-fill" style="width: ${cashRatio}%;"></div>
+              <div class="non-cash-fill" style="width: ${nonCashRatio}%;"></div>
+            </div>
+            <div class="cash-recap-legend">
+              <div>
+                <span style="display:inline-block; width:10px; height:10px; background:var(--primary); border-radius:2px; margin-right:4px;"></span>
+                Tunai: <strong>Rp ${metrics.cashTotal.toLocaleString('id-ID')} (${cashRatio}%)</strong>
+              </div>
+              <div>
+                <span style="display:inline-block; width:10px; height:10px; background:var(--brand-teal); border-radius:2px; margin-right:4px;"></span>
+                Non-Tunai (QRIS/Transfer): <strong>Rp ${metrics.nonCashTotal.toLocaleString('id-ID')} (${nonCashRatio}%)</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Service Catalog Management Table -->
+          <div class="active-order-card">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <h3 style="font-size: 1.05rem; font-weight: 800;">Kelola Katalog Layanan & Harga</h3>
+                <p style="font-size: 0.78rem; color: var(--text-muted);">
+                  Perubahan harga langsung diterapkan pada pesanan baru tanpa mengubah riwayat lama.
+                </p>
+              </div>
+            </div>
+
+            <div style="overflow-x: auto;">
+              <table style="width: 100%; border-collapse: collapse; font-size: 0.84rem; text-align: left;">
+                <thead>
+                  <tr style="border-bottom: 2px solid var(--border); color: var(--text-muted);">
+                    <th style="padding: 10px 8px;">Nama Layanan</th>
+                    <th style="padding: 10px 8px;">Satuan</th>
+                    <th style="padding: 10px 8px;">Tarif (Rp)</th>
+                    <th style="padding: 10px 8px;">Durasi Est.</th>
+                    <th style="padding: 10px 8px;">Status</th>
+                    <th style="padding: 10px 8px; text-align: right;">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${services.length ? services.map(s => `
+                    <tr style="border-bottom: 1px solid var(--border);">
+                      <td style="padding: 12px 8px; font-weight: 700;">${s.name}</td>
+                      <td style="padding: 12px 8px; text-transform: uppercase;">${s.unit}</td>
+                      <td style="padding: 12px 8px; font-weight: 800; color: var(--primary);">
+                        Rp ${s.price.toLocaleString('id-ID')}
+                      </td>
+                      <td style="padding: 12px 8px;">${s.est_hours} Jam</td>
+                      <td style="padding: 12px 8px;">
+                        <span style="padding: 3px 8px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; background: ${s.is_active ? 'var(--success-light)' : '#f1f5f9'}; color: ${s.is_active ? 'var(--success)' : '#64748b'};">
+                          ${s.is_active ? 'AKTIF' : 'NONAKTIF'}
+                        </span>
+                      </td>
+                      <td style="padding: 12px 8px; text-align: right;">
+                        <button class="btn-outline btn-edit-service" data-service-id="${s.id}" style="min-height: 28px; padding: 2px 10px; font-size: 0.72rem; margin-right: 4px;">
+                          Edit
+                        </button>
+                        <button class="btn-outline btn-toggle-service" data-service-id="${s.id}" style="min-height: 28px; padding: 2px 10px; font-size: 0.72rem;">
+                          ${s.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                      </td>
+                    </tr>
+                  `).join('') : '<tr><td colspan="6" style="padding:16px;text-align:center;color:var(--text-muted);">Belum ada layanan. Gunakan tombol Tambah Layanan untuk membuat layanan pertama.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Recent Audit Trail Snippet -->
+          <div class="active-order-card">
+            <h4 style="font-size: 0.95rem; font-weight: 800; margin-bottom: 6px;">
+              🔍 Jejak Audit Perubahan Status Terakhir (Supabase RLS Protected)
+            </h4>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              ${orders.slice(0, 4).map(o => {
+                const latestHistory = o.history[o.history.length - 1];
+                return `
+                  <div style="font-size: 0.78rem; padding: 8px 12px; background: var(--bg-card-subtle); border-radius: var(--radius-sm); display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                      <strong>${o.receipt_no}</strong> → <span style="font-weight:700;">${formatOrderStatus(o.status)}</span>: ${latestHistory?.note || '-'}
+                    </div>
+                    <div style="color: var(--text-muted); font-size: 0.72rem;">
+                      ${new Date(latestHistory?.at || o.created_at).toLocaleTimeString('id-ID')} WIB
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.attachEventListeners();
+  }
+
+  renderSvgChart(labels, values) {
+    const maxVal = Math.max(...values, 600000);
+    const chartHeight = 150;
+    const chartWidth = 500;
+    const barWidth = 40;
+    const gap = (chartWidth - barWidth * values.length) / (values.length + 1);
+
+    const bars = values.map((val, idx) => {
+      const h = Math.round((val / maxVal) * chartHeight);
+      const x = gap + idx * (barWidth + gap);
+      const y = chartHeight - h;
+      const isToday = idx === values.length - 1;
+
+      return `
+        <g>
+          <rect class="chart-bar" x="${x}" y="${y}" width="${barWidth}" height="${h}" rx="6" fill="${isToday ? 'var(--primary)' : 'rgba(2, 132, 199, 0.45)'}">
+            <title>${labels[idx]}: Rp ${val.toLocaleString('id-ID')}</title>
+          </rect>
+          <text x="${x + barWidth / 2}" y="${chartHeight + 18}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-muted)">
+            ${labels[idx]}
+          </text>
+          <text x="${x + barWidth / 2}" y="${Math.max(14, y - 6)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="var(--text-main)">
+            ${Math.round(val / 1000)}k
+          </text>
+        </g>
+      `;
+    }).join('');
+
+    return `
+      <svg viewBox="0 0 ${chartWidth} ${chartHeight + 30}" style="width: 100%; height: 100%;">
+        <!-- Background grid lines -->
+        <line x1="0" y1="0" x2="${chartWidth}" y2="0" stroke="var(--border)" stroke-dasharray="3,3"/>
+        <line x1="0" y1="${chartHeight / 2}" x2="${chartWidth}" y2="${chartHeight / 2}" stroke="var(--border)" stroke-dasharray="3,3"/>
+        <line x1="0" y1="${chartHeight}" x2="${chartWidth}" y2="${chartHeight}" stroke="var(--border)"/>
+        ${bars}
+      </svg>
+    `;
+  }
+
+  attachEventListeners() {
+    const businessSettingsForm = document.getElementById('form-business-settings');
+    businessSettingsForm?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = businessSettingsForm.querySelector('button[type="submit"]');
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'Menyimpan…';
+      }
+      try {
+        await store.saveBusinessSettings(Object.fromEntries(new FormData(businessSettingsForm)));
+        window.klinApp?.showToast('Informasi usaha disimpan', 'Kontak dan jam operasional berhasil diperbarui.', 'success');
+      } catch (error) {
+        showAppError(error, 'Informasi usaha gagal disimpan');
+      } finally {
+        if (button?.isConnected) {
+          button.disabled = false;
+          button.textContent = 'Simpan informasi usaha';
+        }
+      }
+    });
+
+    this.container.querySelectorAll('.btn-review-staff-access').forEach(button => {
+      button.addEventListener('click', async () => {
+        const approved = button.dataset.approve === 'true';
+        button.disabled = true;
+        try {
+          await store.reviewStaffAccessRequest(button.dataset.requestId, approved);
+        } catch (error) {
+          showAppError(error, 'Permintaan akun gagal diproses');
+        } finally {
+          if (button.isConnected) button.disabled = false;
+        }
+      });
+    });
+
+    // Add Service Modal trigger
+    const addSvcBtn = document.getElementById('btn-add-service-modal');
+    if (addSvcBtn) {
+      addSvcBtn.addEventListener('click', () => {
+        const form = document.getElementById('add-service-form');
+        form?.reset();
+        document.getElementById('svc-id-input').value = '';
+        document.getElementById('add-service-title').textContent = 'Tambah Layanan Baru';
+        const saveButton = form?.querySelector('button[type="submit"]');
+        if (saveButton) saveButton.textContent = 'Simpan Layanan';
+        const modal = document.getElementById('add-service-modal');
+        if (modal) modal.classList.add('open');
+      });
+    }
+
+    this.container.querySelectorAll('.btn-edit-service').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const service = store.getServices().find(item => item.id === btn.getAttribute('data-service-id'));
+        if (!service) return;
+        const form = document.getElementById('add-service-form');
+        document.getElementById('svc-id-input').value = service.id;
+        document.getElementById('svc-name-input').value = service.name;
+        document.getElementById('svc-unit-select').value = service.unit;
+        document.getElementById('svc-price-input').value = service.price;
+        document.getElementById('svc-hours-input').value = service.est_hours;
+        document.getElementById('svc-express-input').value = service.express_surcharge_pct;
+        document.getElementById('svc-desc-input').value = service.description;
+        document.getElementById('add-service-title').textContent = `Edit Layanan: ${service.name}`;
+        const saveButton = form?.querySelector('button[type="submit"]');
+        if (saveButton) saveButton.textContent = 'Simpan Perubahan';
+        document.getElementById('add-service-modal')?.classList.add('open');
+      });
+    });
+
+    // Toggle service active
+    this.container.querySelectorAll('.btn-toggle-service').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const svcId = btn.getAttribute('data-service-id');
+        btn.disabled = true;
+        try {
+          await store.toggleService(svcId);
+        } catch (error) {
+          showAppError(error, 'Layanan gagal diperbarui');
+        } finally {
+          if (btn.isConnected) btn.disabled = false;
+        }
+      });
+    });
+
+    // Export report
+    const exportBtn = document.getElementById('btn-export-report');
+    if (exportBtn) {
+      exportBtn.addEventListener('click', () => {
+        const metrics = store.getRevenueMetrics();
+        const rows = [
+          ['Tanggal', 'Hari', 'Jumlah Nota', 'Nilai Nota (Rp)', 'Pembayaran Tunai (Rp)', 'Pembayaran Non-tunai (Rp)'],
+          ...metrics.dates.map((date, index) => [
+            date,
+            metrics.days[index],
+            metrics.orderCountsByDay[index],
+            metrics.revenueTrend[index],
+            metrics.cashByDay[index],
+            metrics.nonCashByDay[index],
+          ]),
+        ];
+        const csv = rows
+          .map(row => row.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(','))
+          .join('\r\n');
+        const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `klinlaundry-laporan-${metrics.dates.at(-1) || 'terbaru'}.csv`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    }
+  }
+}

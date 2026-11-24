@@ -1,0 +1,15 @@
+js/supabase-config.js
+android-app/local.properties
+android-app/supabase.properties
+android-app/.gradle/
+android-app/.gradle-user-home/
+android-app/build/
+android-app/app/build/
+.DS_Store
+Thumbs.db
+node_modules/
+coverage/
+dist/
+.env
+.env.*
+!.env.example

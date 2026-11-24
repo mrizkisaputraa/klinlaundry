@@ -1,0 +1,11 @@
+.gradle/
+.gradle-user-home/
+build/
+*/build/
+local.properties
+supabase.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
