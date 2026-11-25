@@ -3,19 +3,26 @@
  * Integrates Login, Customer, Cashier, Owner portals, theme toggling, view modes, and toast alerts.
  */
 
+// Keep the same module URL used by the portal modules so they share one store
+// instance and one realtime event bus.
 import { store, realtimeBus, escapeHtml, showAppError } from './store.js';
-import { CustomerPortal } from './customer.js';
-import { CashierPortal } from './cashier.js';
-import { OwnerPortal } from './owner.js?v=20261019-staff-requests';
-import { LoginPortal } from './login.js?v=20261019-staff-email';
+import { CustomerPortal } from './customer.js?v=20261124-customer-website-v3';
+import { CashierPortal } from './cashier.js?v=20261125-staff-nav-fix';
+import { OwnerPortal } from './owner.js?v=20261125-staff-nav-fix';
+import { LoginPortal } from './login.js?v=20261124-login-cleanup';
 
 class App {
   constructor() {
     this.activeRole = 'login'; // 'login' | 'customer' | 'cashier' | 'owner'
     this.isMobileFrame = false;
+    this.isNativeApp = false;
     this.isDarkMode = false;
     this.syncTimer = null;
     this.isLoggingOut = false;
+    this.syncPromise = null;
+    this.lastSyncedAt = null;
+    this.connectionState = 'connecting';
+    this.modalFocusReturn = new WeakMap();
 
     this.loginPortal = new LoginPortal('portal-content-slot', (user) => {
       this.handleLoginSuccess(user);
@@ -28,9 +35,13 @@ class App {
   }
 
   async init() {
+    this.setupClientLayout();
     this.setupTheme();
     this.setupEventListeners();
+    this.setupModalAccessibility();
     this.setupRealtimeAlerts();
+    this.setupConnectivity();
+    this.registerServiceWorker();
     this.updateClock();
     setInterval(() => this.updateClock(), 30000);
     document.getElementById('portal-content-slot').innerHTML = '<p style="padding:24px;text-align:center">Menghubungkan ke Supabase…</p>';
@@ -40,33 +51,32 @@ class App {
       }
       const currentUser = await store.initialize();
       this.renderUserSessionBar();
-      if (currentUser?.customerId) this.customerPortal.setCustomer(currentUser.customerId);
       this.switchRole(currentUser ? roleForUser(currentUser.role) : 'login');
       const authNotice = store.takeAuthNotice();
       if (authNotice) this.showToast('Info akun staf', authNotice, 'info');
       if (currentUser) this.startSync();
     } catch (error) {
+      this.updateConnectionStatus(navigator.onLine === false ? 'offline' : 'error');
       this.renderUserSessionBar();
       this.switchRole('login');
       this.showToast('Aplikasi gagal dimuat', error.message, 'warning');
     }
   }
 
-  handleLoginSuccess(user) {
+  async handleLoginSuccess(user) {
     this.startSync();
     this.renderUserSessionBar();
-    this.showToast('Berhasil Masuk', `Selamat datang, ${user.full_name}!`, 'success');
 
+    let targetRole = 'customer';
     if (user.role === 'cashier') {
-      this.switchRole('cashier');
+      targetRole = 'cashier';
     } else if (user.role === 'admin') {
-      this.switchRole('owner');
-    } else {
-      if (user.customerId) {
-        this.customerPortal.setCustomer(user.customerId);
-      }
-      this.switchRole('customer');
+      targetRole = 'owner';
     }
+
+    const transition = this.switchRole(targetRole);
+    if (transition?.finished) await transition.finished.catch(() => {});
+    this.showToast('Berhasil Masuk', `Selamat datang, ${user.full_name}!`, 'success');
   }
 
   renderUserSessionBar() {
@@ -74,6 +84,7 @@ class App {
     if (!slot) return;
 
     const user = store.getCurrentUser();
+    slot.hidden = !user;
     if (!user) {
       slot.innerHTML = `
         <button type="button" class="btn-primary" id="top-btn-login" style="min-height: 32px; padding: 4px 12px; font-size: 0.78rem;">
@@ -137,6 +148,27 @@ class App {
     }
   }
 
+  setupClientLayout() {
+    // The Android app serves its bundled site from this private WebView host.
+    // Chrome and other browsers continue to use the regular website layout.
+    this.isNativeApp = location.protocol === 'https:'
+      && location.hostname === 'appassets.androidplatform.net';
+    document.documentElement.classList.toggle('native-app', this.isNativeApp);
+    document.documentElement.classList.toggle('public-website', !this.isNativeApp);
+
+    const container = document.getElementById('main-app-container');
+    const frameButton = document.getElementById('btn-toggle-frame');
+    if (this.isNativeApp) {
+      container?.classList.remove('mode-mobile-frame');
+      container?.classList.add('mode-full-width');
+      if (frameButton) frameButton.hidden = true;
+    } else if (frameButton) {
+      frameButton.textContent = '📱 Pratinjau Ponsel';
+      frameButton.setAttribute('aria-label', 'Pratinjau tampilan ponsel');
+      frameButton.title = 'Pratinjau tampilan ponsel';
+    }
+  }
+
   toggleTheme() {
     this.isDarkMode = !this.isDarkMode;
     if (this.isDarkMode) {
@@ -163,9 +195,18 @@ class App {
       container.classList.add('mode-full-width');
       if (toggleBtn) toggleBtn.innerHTML = '💻 Layar Penuh';
     }
+    if (toggleBtn) {
+      toggleBtn.textContent = this.isMobileFrame ? '🖥️ Layar Penuh' : '📱 Pratinjau Ponsel';
+      toggleBtn.setAttribute('aria-label', this.isMobileFrame
+        ? 'Kembali ke tampilan website penuh'
+        : 'Pratinjau tampilan ponsel');
+      toggleBtn.title = this.isMobileFrame ? 'Kembali ke tampilan website penuh' : 'Pratinjau tampilan ponsel';
+      toggleBtn.setAttribute('aria-pressed', String(this.isMobileFrame));
+    }
   }
 
   switchRole(role, allowGuest = false) {
+    const previousRole = this.activeRole;
     const user = store.getCurrentUser();
     const permittedRole = user ? roleForUser(user.role) : 'login';
     if (user && role !== permittedRole) {
@@ -174,31 +215,48 @@ class App {
     } else if (!user && role !== 'login' && !(allowGuest && role === 'customer')) {
       role = permittedRole;
     }
-    this.activeRole = role;
-    this.loginPortal.isActive = role === 'login';
-    this.customerPortal.isActive = role === 'customer';
-    this.cashierPortal.isActive = role === 'cashier';
-    this.ownerPortal.isActive = role === 'owner';
+    const renderRole = () => {
+      this.activeRole = role;
+      document.documentElement.classList.toggle('public-website', !this.isNativeApp && ['login', 'customer', 'cashier', 'owner'].includes(role));
+      this.loginPortal.isActive = role === 'login';
+      this.customerPortal.isActive = role === 'customer';
+      this.cashierPortal.isActive = role === 'cashier';
+      this.ownerPortal.isActive = role === 'owner';
 
-    // Update active button state
-    document.querySelectorAll('.role-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-role') === role);
-    });
+      document.querySelectorAll('.role-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-role') === role);
+      });
 
-    // Render corresponding view
-    if (role === 'login') {
-      this.loginPortal.render();
-    } else if (role === 'customer') {
-      const user = store.getCurrentUser();
-      if (user && user.customerId) {
-        this.customerPortal.setCustomer(user.customerId);
+      if (role === 'login') {
+        this.loginPortal.render();
+      } else if (role === 'customer') {
+        const currentUser = store.getCurrentUser();
+        if (currentUser && currentUser.customerId) {
+          this.customerPortal.setCustomer(currentUser.customerId);
+        }
+        this.customerPortal.render();
+      } else if (role === 'cashier') {
+        this.cashierPortal.render();
+      } else if (role === 'owner') {
+        this.ownerPortal.render();
       }
-      this.customerPortal.render();
-    } else if (role === 'cashier') {
-      this.cashierPortal.render();
-    } else if (role === 'owner') {
-      this.ownerPortal.render();
+    };
+
+    const portalSlot = document.getElementById('portal-content-slot');
+    const canTransition = typeof document.startViewTransition === 'function';
+    if (canTransition) portalSlot?.classList.add('portal-native-view-transitions');
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (canTransition && !reduceMotion && previousRole !== role) {
+      try {
+        return document.startViewTransition(renderRole);
+      } catch {
+        renderRole();
+        return null;
+      }
     }
+
+    renderRole();
+    return null;
   }
 
   showToast(title, message, type = 'info') {
@@ -207,6 +265,8 @@ class App {
 
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
+    toast.setAttribute('role', type === 'warning' || type === 'danger' ? 'alert' : 'status');
+    toast.setAttribute('aria-live', type === 'warning' || type === 'danger' ? 'assertive' : 'polite');
     toast.innerHTML = `
       <div style="font-size: 1.2rem;">${type === 'success' ? '🔔' : (type === 'warning' ? '⚠️' : 'ℹ️')}</div>
       <div class="toast-content">
@@ -228,13 +288,200 @@ class App {
     realtimeBus.on('realtime_event', (evt) => {
       this.showToast(evt.title, evt.message, evt.type);
     });
+    realtimeBus.on('data_refreshed', () => {
+      this.lastSyncedAt = new Date();
+      if (navigator.onLine !== false) this.updateConnectionStatus('online');
+    });
   }
 
   startSync() {
     if (this.syncTimer) return;
     this.syncTimer = setInterval(() => {
-      store.refreshWorkspace().catch(error => this.showToast('Sinkronisasi gagal', error.message, 'warning'));
+      if (!document.hidden) this.refreshWorkspace();
     }, 30000);
+  }
+
+  async refreshWorkspace({ notify = false } = {}) {
+    if (navigator.onLine === false) {
+      this.updateConnectionStatus('offline');
+      if (notify) this.showToast('Tidak ada koneksi', 'Sambungkan internet sebelum memuat ulang data.', 'warning');
+      return false;
+    }
+    if (this.syncPromise) return this.syncPromise;
+
+    this.updateConnectionStatus('syncing');
+    this.syncPromise = (async () => {
+      try {
+        await store.refreshWorkspace();
+        this.lastSyncedAt = new Date();
+        this.updateConnectionStatus('online');
+        return true;
+      } catch (error) {
+        this.updateConnectionStatus(navigator.onLine === false ? 'offline' : 'error');
+        if (notify) this.showToast('Sinkronisasi gagal', error.message, 'warning');
+        return false;
+      } finally {
+        this.syncPromise = null;
+      }
+    })();
+    return this.syncPromise;
+  }
+
+  updateConnectionStatus(state) {
+    if (navigator.onLine === false) state = 'offline';
+    const states = {
+      connecting: { label: 'Menghubungkan', title: 'Menghubungkan ke Supabase.' },
+      syncing: { label: 'Sinkronisasi…', title: 'Sedang memuat data terbaru.' },
+      online: { label: 'Online', title: 'Koneksi aktif dan data tersinkron.' },
+      offline: { label: 'Offline', title: 'Koneksi internet terputus. Perubahan belum dikirim.' },
+      error: { label: 'Sinkronisasi gagal', title: 'Tidak dapat memuat data dari Supabase. Coba muat ulang.' },
+    };
+    const view = states[state] || states.error;
+    this.connectionState = state;
+
+    const badge = document.getElementById('connection-status');
+    const label = document.getElementById('connection-status-label');
+    const lastSync = document.getElementById('connection-sync-time');
+    if (badge) {
+      badge.dataset.state = state;
+      badge.title = view.title;
+    }
+    if (label) label.textContent = view.label;
+    if (lastSync) {
+      lastSync.textContent = this.lastSyncedAt
+        ? `· ${this.lastSyncedAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`
+        : '';
+      lastSync.title = this.lastSyncedAt
+        ? `Terakhir berhasil diperbarui ${this.lastSyncedAt.toLocaleString('id-ID')}`
+        : 'Belum ada sinkronisasi berhasil.';
+    }
+  }
+
+  setupConnectivity() {
+    this.updateConnectionStatus(navigator.onLine === false ? 'offline' : 'connecting');
+    window.addEventListener('offline', () => {
+      this.updateConnectionStatus('offline');
+      this.showToast('Koneksi terputus', 'Aplikasi tetap terbuka. Perubahan baru akan dikirim setelah internet kembali.', 'warning');
+    });
+    window.addEventListener('online', async () => {
+      this.updateConnectionStatus('syncing');
+      const refreshed = await this.refreshWorkspace();
+      if (refreshed) this.showToast('Koneksi pulih', 'Data berhasil disinkronkan kembali.', 'success');
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && store.getCurrentUser()
+        && (!this.lastSyncedAt || Date.now() - this.lastSyncedAt.getTime() > 30000)) {
+        this.refreshWorkspace();
+      }
+    });
+  }
+
+  registerServiceWorker() {
+    if (!('serviceWorker' in navigator) || !window.isSecureContext
+      || window.location.hostname === 'appassets.androidplatform.net') return;
+    navigator.serviceWorker.register('./sw.js', { scope: './' })
+      .catch(error => console.warn('KlinLaundry offline shell could not be registered.', error));
+  }
+
+  setupModalAccessibility() {
+    const modals = new Set();
+    this.lastExternalFocus = document.activeElement;
+    document.addEventListener('focusin', event => {
+      const target = event.target;
+      if (target instanceof HTMLElement && !target.closest('.modal-overlay')) this.lastExternalFocus = target;
+    });
+    const focusableElements = modal => Array.from(modal.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter(element => element.getClientRects().length > 0);
+
+    const restoreFocus = modal => {
+      const previous = this.modalFocusReturn.get(modal);
+      this.modalFocusReturn.delete(modal);
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+
+    const syncModalState = modal => {
+      const isOpen = modal.classList.contains('open');
+      if (!modal.hasAttribute('role')) modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-hidden', String(!isOpen));
+      const wasOpen = this.modalFocusReturn.has(modal);
+      if (isOpen && !wasOpen) {
+        const currentFocus = document.activeElement;
+        this.modalFocusReturn.set(modal, modal.contains(currentFocus) ? this.lastExternalFocus : currentFocus);
+        requestAnimationFrame(() => {
+          if (!modal.classList.contains('open')) return;
+          const first = focusableElements(modal)[0];
+          if (first) first.focus({ preventScroll: true });
+          else {
+            modal.tabIndex = -1;
+            modal.focus({ preventScroll: true });
+          }
+        });
+      } else if (!isOpen && wasOpen) {
+        restoreFocus(modal);
+      }
+    };
+
+    if ('MutationObserver' in window) {
+      this.modalObserver = new MutationObserver(records => {
+        records.forEach(record => {
+          if (record.type === 'attributes') {
+            if (record.target.matches('.modal-overlay')) syncModalState(record.target);
+            return;
+          }
+          record.addedNodes.forEach(node => {
+            if (!(node instanceof HTMLElement)) return;
+            if (node.matches('.modal-overlay')) {
+              modals.add(node);
+              syncModalState(node);
+            }
+            node.querySelectorAll('.modal-overlay').forEach(modal => {
+              modals.add(modal);
+              syncModalState(modal);
+            });
+          });
+        });
+      });
+      this.modalObserver.observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+      document.querySelectorAll('.modal-overlay').forEach(modal => {
+        modals.add(modal);
+        syncModalState(modal);
+      });
+    } else {
+      document.querySelectorAll('.modal-overlay').forEach(modal => modals.add(modal));
+    }
+
+    document.addEventListener('keydown', event => {
+      const openModals = Array.from(modals).filter(modal => modal.classList.contains('open'));
+      const activeModal = openModals[openModals.length - 1];
+      if (!activeModal) return;
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        activeModal.classList.remove('open');
+        restoreFocus(activeModal);
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusables = focusableElements(activeModal);
+      if (!focusables.length) {
+        event.preventDefault();
+        activeModal.tabIndex = -1;
+        activeModal.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !activeModal.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !activeModal.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
   }
 
   updateClock() {
@@ -273,10 +520,8 @@ class App {
       refreshBtn.addEventListener('click', async () => {
         refreshBtn.disabled = true;
         try {
-          await store.refreshWorkspace();
-          this.showToast('Data diperbarui', 'Data terbaru berhasil dimuat dari Supabase.', 'success');
-        } catch (error) {
-          this.showToast('Pembaruan gagal', error.message, 'warning');
+          const refreshed = await this.refreshWorkspace({ notify: true });
+          if (refreshed) this.showToast('Data diperbarui', 'Data terbaru berhasil dimuat dari Supabase.', 'success');
         } finally {
           refreshBtn.disabled = false;
         }

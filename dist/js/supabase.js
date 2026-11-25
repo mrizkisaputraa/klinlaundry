@@ -94,7 +94,9 @@ class SupabaseRestClient {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
     const challenge = toBase64Url(new Uint8Array(digest));
     sessionStorage.setItem(PKCE_KEY, verifier);
-    const redirectTo = `${window.location.origin}${window.location.pathname}`;
+    const redirectTo = window.location.hostname === 'appassets.androidplatform.net'
+      ? 'klinlaundry://auth/callback'
+      : `${window.location.origin}${window.location.pathname}`;
     const params = new URLSearchParams({
       provider: 'google',
       redirect_to: redirectTo,
@@ -125,6 +127,26 @@ class SupabaseRestClient {
     });
     this.saveSession(session);
     return session.user || this.getUser();
+  }
+
+  async verifyEmailSignupOtp(email, token) {
+    const session = await this.request('/auth/v1/verify', {
+      method: 'POST',
+      auth: false,
+      body: { email: email.trim(), token: token.trim(), type: 'signup' },
+    });
+    this.saveSession(session);
+    return session.user || this.getUser();
+  }
+
+  async resendEmailSignupOtp(email) {
+    const cleanEmail = String(email || '').trim();
+    if (!cleanEmail) throw new Error('Alamat email tidak ditemukan. Kembali ke pendaftaran.');
+    return this.request('/auth/v1/resend', {
+      method: 'POST',
+      auth: false,
+      body: { email: cleanEmail, type: 'signup' },
+    });
   }
 
   async signInWithPassword(email, password) {
@@ -270,6 +292,9 @@ class SupabaseRestClient {
 
   async request(path, { method = 'GET', body, rawBody, auth = true, retryAuth = true, headers = {} } = {}) {
     if (!this.isConfigured()) throw new Error('Salin js/supabase-config.js.example menjadi js/supabase-config.js lalu isi URL dan publishable key Supabase.');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('Koneksi internet sedang terputus. Perubahan belum dikirim. Sambungkan internet lalu coba lagi.');
+    }
     const requestHeaders = { apikey: this.key, Accept: 'application/json', ...headers };
     if (auth && this.session?.access_token) requestHeaders.Authorization = `Bearer ${this.session.access_token}`;
     if (body !== undefined) requestHeaders['Content-Type'] = 'application/json';

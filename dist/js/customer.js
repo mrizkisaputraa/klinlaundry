@@ -70,8 +70,32 @@ export class CustomerPortal {
         break;
     }
 
+    const websiteLayout = document.documentElement.classList.contains('public-website');
+    const currentUser = store.getCurrentUser();
+
     this.container.innerHTML = `
-      <div class="customer-wrapper">
+      ${websiteLayout ? `
+        <div class="public-site web-customer-site">
+          <header class="public-site-header web-customer-header">
+            <a class="public-site-brand" href="#customer-home" aria-label="KlinLaundry, beranda">
+              <img src="assets/logo.jpg" alt="">
+              <span><strong>KlinLaundry</strong><small>Laundry untuk sehari-hari</small></span>
+            </a>
+            <nav class="public-site-nav web-customer-nav" aria-label="Navigasi pelanggan">
+              <button type="button" class="public-nav-link ${this.currentTab === 'home' ? 'web-customer-nav-active' : ''}" data-nav="home">Beranda</button>
+              <button type="button" class="public-nav-link ${['history', 'timeline', 'receipt'].includes(this.currentTab) ? 'web-customer-nav-active' : ''}" data-nav="history">Pesanan</button>
+              <button type="button" class="public-nav-link ${this.currentTab === 'services' ? 'web-customer-nav-active' : ''}" data-nav="services">Layanan</button>
+              <button type="button" class="public-nav-link ${this.currentTab === 'account' ? 'web-customer-nav-active' : ''}" data-nav="account">Akun</button>
+            </nav>
+            <div class="web-customer-session">
+              <span class="web-customer-greeting">${currentUser ? `Halo, ${escapeHtml(currentUser.full_name?.split(' ')[0] || 'Pelanggan')}` : 'Mode tamu'}</span>
+              ${currentUser
+                ? '<button type="button" class="web-customer-logout" id="btn-web-customer-logout">Keluar</button>'
+                : '<button type="button" class="public-nav-cta" id="btn-web-customer-login">Masuk</button>'}
+            </div>
+          </header>
+      ` : ''}
+      <div class="customer-wrapper ${websiteLayout ? 'web-customer-wrapper' : ''}" id="customer-home">
         <!-- Persona Quick Selector -->
         <div class="persona-ribbon">
           <div class="persona-tag"><span>Akun: ${store.getCurrentUser()?.full_name || 'Pelanggan'}</span></div>
@@ -81,7 +105,7 @@ export class CustomerPortal {
           </label>
         </div>
 
-        <div class="main-viewport">
+        <div class="main-viewport customer-view-${this.currentTab}">
           ${contentHtml}
         </div>
 
@@ -109,6 +133,13 @@ export class CustomerPortal {
           </button>
         </nav>
       </div>
+      ${websiteLayout ? `
+        <footer class="public-site-footer web-customer-footer">
+          <a class="public-site-brand" href="#customer-home"><img src="assets/logo.jpg" alt=""><span><strong>KlinLaundry</strong><small>Laundry untuk sehari-hari</small></span></a>
+          <p>Kelola cucian dan pantau pesanan dengan lebih praktis.</p>
+          <span>© ${new Date().getFullYear()} KlinLaundry</span>
+        </footer>
+      </div>` : ''}
     `;
 
     this.attachEventListeners();
@@ -185,11 +216,12 @@ export class CustomerPortal {
     const activeOrder = customerOrders.find(o => o.status !== 'done' && o.status !== 'cancelled') || customerOrders[0];
 
     return `
+      <div class="customer-home-grid">
       <!-- Hero Header Card -->
-      <div class="customer-hero-card">
+      <section class="customer-hero-card">
         <img class="hero-banner-art" src="assets/banner.jpg" alt="Laundry Illustration">
         <div class="hero-greeting">
-          <h2>Halo, ${custName.split(' ')[0]}! ✨</h2>
+          <h2>Halo, ${escapeHtml(custName.split(' ')[0])}! ✨</h2>
           <p>Pakaian Anda kami rawat higienis & wangi sepanjang hari.</p>
         </div>
         
@@ -201,18 +233,24 @@ export class CustomerPortal {
             <button type="submit" id="btn-quick-track-submit">Lacak Cucian</button>
           </form>
         </div>
-      </div>
+      </section>
 
       <!-- Active Order Card -->
-      ${activeOrder ? this.renderActiveOrderCard(activeOrder) : this.renderEmptyOrderCard()}
+      <section class="customer-home-order">
+        ${activeOrder ? this.renderActiveOrderCard(activeOrder) : this.renderEmptyOrderCard()}
+      </section>
 
       <!-- Service Highlights / Shortcuts -->
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px;">
-        <h3 style="font-size: calc(1rem * var(--font-scale)); font-weight: 800;">Layanan Populer</h3>
-        <button class="btn-outline" style="min-height: 32px; padding: 4px 12px; font-size: 0.78rem;" data-nav="services">Lihat Semua</button>
-      </div>
+      <section class="customer-home-services">
+        <div class="customer-section-heading">
+          <div>
+            <span class="customer-section-kicker">PILIHAN UNTUK ANDA</span>
+            <h3>Layanan Populer</h3>
+          </div>
+          <button class="btn-outline" data-nav="services">Lihat Semua</button>
+        </div>
 
-      <div class="services-grid">
+      <div class="services-grid customer-home-services-grid">
         ${activeServices.slice(0, 3).map(svc => `
           <div class="service-card">
             <div class="service-icon-box">
@@ -227,7 +265,17 @@ export class CustomerPortal {
               <div class="service-unit">per ${svc.unit}</div>
             </div>
           </div>
-        `).join('') || '<p class="form-hint">Belum ada layanan aktif. Silakan hubungi pihak laundry untuk informasi layanan.</p>'}
+        `).join('') || `
+          <div class="customer-empty-service">
+            <span class="customer-empty-service-icon" aria-hidden="true">✦</span>
+            <div>
+              <strong>Layanan sedang disiapkan</strong>
+              <p>Silakan tanyakan pilihan layanan langsung di outlet KlinLaundry.</p>
+            </div>
+          </div>
+        `}
+      </div>
+      </section>
       </div>
     `;
   }
@@ -314,11 +362,16 @@ export class CustomerPortal {
 
   renderEmptyOrderCard() {
     return `
-      <div class="active-order-card" style="text-align: center; padding: 30px 20px;">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="1.5" style="margin: 0 auto 10px;"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>
-        <h3 style="font-size: 1.1rem; font-weight: 700;">Belum Ada Cucian Aktif</h3>
-        <p style="font-size: 0.85rem; color: var(--text-muted); margin: 6px 0 16px;">Antarkan pakaian Anda ke outlet kami atau lacak pesanan tamu via kode nota.</p>
-        <button class="btn-primary" id="btn-empty-track" style="margin: 0 auto;">Lacak Cucian Tamu</button>
+      <div class="active-order-card customer-empty-order-card">
+        <div class="customer-empty-order-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h10l2 4v14H5V7l2-4Z"/><path d="M5 7h14M9 11h6M9 15h6"/><path d="m9 3 3 4 3-4"/></svg>
+        </div>
+        <div class="customer-empty-order-copy">
+          <span class="customer-section-kicker">PESANAN ANDA</span>
+          <h3>Belum ada cucian aktif</h3>
+          <p>Pesanan yang terhubung dengan akun Anda akan muncul di sini. Anda juga bisa melacak pesanan dengan nomor nota.</p>
+        </div>
+        <button class="btn-primary" id="btn-empty-track">Lacak dengan nomor nota <span aria-hidden="true">→</span></button>
       </div>
     `;
   }
@@ -558,13 +611,26 @@ export class CustomerPortal {
       : (store.guestOrder ? [store.guestOrder] : []);
 
     return `
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-        <h3 style="font-size: 1.1rem; font-weight: 800;">Riwayat Pesanan Anda</h3>
-        <span style="font-size: 0.8rem; color: var(--text-muted);">${customerOrders.length} Pesanan</span>
+      <div class="customer-history-heading">
+        <div>
+          <span class="customer-section-kicker">AKTIVITAS AKUN</span>
+          <h3>Riwayat Pesanan Anda</h3>
+        </div>
+        <span class="customer-order-count">${customerOrders.length} pesanan</span>
       </div>
 
+      ${customerOrders.length === 0 ? `
+        <section class="customer-empty-state customer-history-empty">
+          <div class="customer-history-empty-art" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none"><rect x="10" y="7" width="28" height="35" rx="7"/><path d="M18 17h12M18 24h12M18 31h7"/><circle cx="34" cy="34" r="8"/><path d="m32 34 1.5 1.5L36.5 32"/></svg>
+          </div>
+          <span class="customer-section-kicker">RIWAYAT MASIH KOSONG</span>
+          <h3>Pesanan Anda akan tampil di sini</h3>
+          <p>Setelah Anda menggunakan layanan KlinLaundry, status dan detail pesanan dapat dilihat dari halaman ini.</p>
+          <button class="btn-primary" data-nav="home">Kembali ke beranda <span aria-hidden="true">→</span></button>
+        </section>
+      ` : `
       <div class="order-list-container">
-        ${customerOrders.length === 0 ? '<p style="color:var(--text-muted);">Belum ada riwayat transaksi.</p>' : ''}
         ${customerOrders.map(ord => `
           <div class="cashier-order-card">
             <div class="cashier-order-row-top">
@@ -589,6 +655,7 @@ export class CustomerPortal {
           </div>
         `).join('')}
       </div>
+      `}
     `;
   }
 
@@ -602,11 +669,11 @@ export class CustomerPortal {
     };
 
     return `
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+      <div class="customer-account-heading">
         <h3 style="font-size: 1.1rem; font-weight: 800;">Profil & Pengaturan Akun</h3>
       </div>
 
-      <div class="active-order-card" style="align-items: center; text-align: center; padding: 24px;">
+      <div class="active-order-card customer-account-card" style="align-items: center; text-align: center; padding: 24px;">
         <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 2rem; margin-bottom: 8px;">
           ${user?.avatar || '👤'}
         </div>
@@ -619,7 +686,7 @@ export class CustomerPortal {
       </div>
 
       ${user?.customerId && this.activeCustomer ? `
-        <form class="active-order-card" id="customer-profile-form">
+        <form class="active-order-card customer-account-profile-form" id="customer-profile-form">
           <h4 style="font-size: 0.92rem; font-weight: 800; margin-bottom: 8px;">Ubah Profil Pelanggan</h4>
           <div class="form-group">
             <label for="customer-profile-name">Nama lengkap</label>
@@ -636,13 +703,13 @@ export class CustomerPortal {
           <button type="submit" class="btn-primary" id="btn-save-customer-profile">Simpan Profil</button>
         </form>
       ` : `
-        <div class="active-order-card">
+        <div class="active-order-card customer-account-profile-form">
           <h4 style="font-size: 0.92rem; font-weight: 800; margin-bottom: 8px;">Profil pelanggan</h4>
           <p style="font-size: 0.82rem; color: var(--text-muted);">${user ? 'Akun ini belum terhubung ke profil pelanggan. Hubungi pemilik laundry agar profil Anda dapat digunakan.' : 'Masuk dengan akun Google untuk menyimpan nama, alamat, dan catatan khusus Anda.'}</p>
         </div>
       `}
 
-      <div class="active-order-card">
+      <div class="active-order-card customer-account-notifications">
         <h4 style="font-size: 0.92rem; font-weight: 800; margin-bottom: 8px;">Notifikasi Status Pesanan</h4>
         <div class="customer-notification-list">
           ${store.getNotifications().length ? store.getNotifications().map(notification => `
@@ -666,7 +733,7 @@ export class CustomerPortal {
         </div>
       </div>
 
-      <button type="button" class="btn-danger" id="btn-account-logout" style="width: 100%; min-height: 46px; cursor: pointer;">
+      <button type="button" class="btn-danger customer-account-logout" id="btn-account-logout" style="width: 100%; min-height: 46px; cursor: pointer;">
         🚪 Keluar / Ganti Akun Lain
       </button>
     `;
@@ -835,6 +902,9 @@ export class CustomerPortal {
     if (accLogoutBtn) {
       accLogoutBtn.addEventListener('click', () => window.klinApp?.logout());
     }
+
+    document.getElementById('btn-web-customer-logout')?.addEventListener('click', () => window.klinApp?.logout());
+    document.getElementById('btn-web-customer-login')?.addEventListener('click', () => window.klinApp?.switchRole('login'));
 
     const profileForm = document.getElementById('customer-profile-form');
     if (profileForm) {

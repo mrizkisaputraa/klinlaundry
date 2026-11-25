@@ -2,11 +2,14 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#f1f5f9">
-  <title>KlinLaundry - Manajemen Transaksi & Pelacakan Cucian (Supabase)</title>
-  <meta name="description" content="Aplikasi laundry untuk pencatatan transaksi kasir POS dan pelacakan status cucian berbasis Supabase.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>KlinLaundry | Laundry Praktis & Pelacakan Pesanan</title>
+  <meta name="description" content="Pilih layanan laundry, buat akun pelanggan, dan pantau status cucian Anda dengan mudah melalui KlinLaundry.">
   <link rel="icon" type="image/jpeg" href="assets/logo.jpg">
+  <link rel="manifest" href="manifest.webmanifest">
   
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Core Design System CSS -->
-  <link rel="stylesheet" href="css/style.css?v=20261019-login-cleanup">
+  <link rel="stylesheet" href="css/style.css?v=20261125-staff-nav-fix">
 </head>
 <body>
 
@@ -29,9 +32,10 @@
     </div>
 
     <!-- Database sync status -->
-    <div class="realtime-pill" title="Sumber data aplikasi">
-      <span class="realtime-dot"></span>
-      <span>Supabase</span>
+    <div class="realtime-pill" id="connection-status" data-state="connecting" role="status" aria-live="polite" title="Status koneksi dan sinkronisasi data">
+      <span class="realtime-dot" aria-hidden="true"></span>
+      <span id="connection-status-label">Menghubungkan</span>
+      <span class="connection-sync-time" id="connection-sync-time"></span>
     </div>
 
     <!-- Role Switcher -->
@@ -51,11 +55,11 @@
     </nav>
 
     <!-- User Session Slot -->
-    <div id="user-session-slot"></div>
+    <div id="user-session-slot" hidden></div>
 
     <!-- Top Action Utilities -->
     <div class="top-actions">
-      <button type="button" class="icon-btn" id="btn-toggle-frame" title="Ganti Mode Tampilan (Ponsel / Layar Penuh)">
+      <button type="button" class="icon-btn" id="btn-toggle-frame" aria-label="Pratinjau tampilan ponsel" aria-pressed="false" title="Pratinjau tampilan ponsel">
         📱
       </button>
       <button type="button" class="icon-btn" id="btn-toggle-theme" title="Mode Gelap / Terang">
@@ -258,6 +262,6 @@
   <aside class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></aside>
 
   <!-- Application Bootstrap Module -->
-  <script type="module" src="js/app.js?v=20261019-staff-approval-debug"></script>
+  <script type="module" src="js/app.js?v=20261125-staff-nav-fix"></script>
 </body>
 </html>

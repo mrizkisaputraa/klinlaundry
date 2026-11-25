@@ -7,8 +7,8 @@
 // instance and one realtime event bus.
 import { store, realtimeBus, escapeHtml, showAppError } from './store.js';
 import { CustomerPortal } from './customer.js?v=20261124-customer-website-v3';
-import { CashierPortal } from './cashier.js?v=20261120-complete-polish';
-import { OwnerPortal } from './owner.js?v=20261120-dynamic-ui';
+import { CashierPortal } from './cashier.js?v=20261125-staff-nav-fix';
+import { OwnerPortal } from './owner.js?v=20261125-staff-nav-fix';
 import { LoginPortal } from './login.js?v=20261124-login-cleanup';
 
 class App {
@@ -217,7 +217,7 @@ class App {
     }
     const renderRole = () => {
       this.activeRole = role;
-      document.documentElement.classList.toggle('public-website', !this.isNativeApp && ['login', 'customer'].includes(role));
+      document.documentElement.classList.toggle('public-website', !this.isNativeApp && ['login', 'customer', 'cashier', 'owner'].includes(role));
       this.loginPortal.isActive = role === 'login';
       this.customerPortal.isActive = role === 'customer';
       this.cashierPortal.isActive = role === 'cashier';

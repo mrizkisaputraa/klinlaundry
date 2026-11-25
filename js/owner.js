@@ -10,6 +10,7 @@ export class OwnerPortal {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
     this.isActive = false;
+    this.currentView = 'overview';
 
     realtimeBus.on('data_refreshed', () => {
       if (this.isActive) this.render();
@@ -25,34 +26,66 @@ export class OwnerPortal {
     const staffRequests = store.getStaffAccessRequests();
     const staffRequestError = store.hasStaffAccessRequestError();
     const businessSettings = store.getBusinessSettings() || {};
+    const websiteLayout = document.documentElement.classList.contains('public-website');
+    const currentUser = store.getCurrentUser();
 
     const paymentTotal = metrics.cashTotal + metrics.nonCashTotal;
     const cashRatio = paymentTotal > 0 ? Math.round((metrics.cashTotal / paymentTotal) * 100) : 0;
     const nonCashRatio = paymentTotal > 0 ? 100 - cashRatio : 0;
 
     this.container.innerHTML = `
-      <div class="owner-wrapper">
+      ${websiteLayout ? `
+        <div class="public-site web-owner-site">
+          <header class="public-site-header web-owner-header">
+            <a class="public-site-brand" href="#owner-page-top" aria-label="KlinLaundry, dashboard pemilik">
+              <img src="assets/logo.jpg" alt="">
+              <span><strong>KlinLaundry</strong><small>Laundry untuk sehari-hari</small></span>
+            </a>
+            <nav class="public-site-nav web-owner-nav" aria-label="Navigasi dashboard pemilik">
+              ${[
+                ['overview', 'Ringkasan'],
+                ['staff', 'Akun staf'],
+                ['services', 'Layanan'],
+                ['business', 'Informasi usaha'],
+                ['history', 'Riwayat'],
+              ].map(([view, label]) => `<button type="button" class="public-nav-link owner-view-nav ${this.currentView === view ? 'owner-view-active' : ''}" aria-pressed="${this.currentView === view}" data-owner-view="${view}">${label}</button>`).join('')}
+            </nav>
+            <div class="web-owner-session">
+              <span class="web-owner-greeting">Halo, ${escapeHtml(currentUser?.full_name?.split(' ')[0] || 'Pemilik')}</span>
+              <button type="button" class="web-owner-logout" id="btn-web-owner-logout">Keluar</button>
+            </div>
+          </header>
+      ` : ''}
+      <div class="owner-wrapper owner-sectioned ${websiteLayout ? 'web-owner-wrapper' : ''}">
         <!-- Header -->
-        <div class="cashier-dashboard-header">
+        <div class="cashier-dashboard-header" id="owner-page-top">
           <div>
             <h2 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 1.3rem;">📊</span> Dashboard Pemilik Usaha
+              <span style="font-size: 1.3rem;">📊</span> ${({ overview: 'Ringkasan Usaha', staff: 'Akun Staf', services: 'Layanan', business: 'Informasi Usaha', history: 'Riwayat Pesanan' }[this.currentView] || 'Dashboard Pemilik Usaha')}
             </h2>
             <p style="font-size: 0.78rem; color: var(--text-muted);">
-              Pemantauan omzet harian, grafik performa, dan manajemen katalog layanan.
+              ${({ overview: 'Pantau omzet, pesanan, dan pembayaran.', staff: 'Tinjau permintaan akses akun staf.', services: 'Atur layanan dan harga laundry.', business: 'Perbarui kontak dan jam operasional usaha.', history: 'Lihat perubahan status pesanan terbaru.' }[this.currentView] || '')}
             </p>
           </div>
           <div style="display: flex; gap: 8px;">
-            <button class="btn-primary" id="btn-add-service-modal">
-              ➕ Tambah Layanan
-            </button>
-            <button class="btn-secondary" id="btn-export-report">
-              📄 Ekspor Laporan
-            </button>
+            ${this.currentView === 'services' ? '<button class="btn-primary" id="btn-add-service-modal">Tambah Layanan</button>' : ''}
+            ${this.currentView === 'overview' ? '<button class="btn-secondary" id="btn-export-report">Ekspor Laporan</button>' : ''}
           </div>
         </div>
 
-        <section class="active-order-card staff-access-requests-card">
+        ${!websiteLayout ? `
+          <nav class="owner-view-tabs" role="tablist" aria-label="Bagian dashboard pemilik">
+            ${[
+              ['overview', 'Ringkasan'],
+              ['staff', 'Akun Staf'],
+              ['services', 'Layanan'],
+              ['business', 'Informasi Usaha'],
+              ['history', 'Riwayat'],
+            ].map(([view, label]) => `<button type="button" class="owner-view-tab ${this.currentView === view ? 'active' : ''}" role="tab" aria-selected="${this.currentView === view}" data-owner-view="${view}">${label}</button>`).join('')}
+          </nav>
+        ` : ''}
+
+        <section class="active-order-card staff-access-requests-card owner-section-panel" id="owner-staff" ${this.currentView !== 'staff' ? 'hidden' : ''}>
           <div class="staff-requests-heading">
             <div>
               <h3>Akun kasir & pemilik</h3>
@@ -85,7 +118,7 @@ export class OwnerPortal {
           ` : `<p class="staff-requests-empty">${staffRequestError ? `Tidak dapat memuat permintaan. Pastikan migrasi 20261019040000 sudah dijalankan. Detail: ${escapeHtml(staffRequestError)}` : 'Belum ada permintaan akun staf yang menunggu.'}</p>`}
         </section>
 
-        <section class="active-order-card owner-business-settings-card">
+        <section class="active-order-card owner-business-settings-card owner-section-panel" id="owner-business" ${this.currentView !== 'business' ? 'hidden' : ''}>
           <div style="margin-bottom: 12px;">
             <h3 style="font-size: 1.05rem; font-weight: 800;">Informasi usaha</h3>
             <p style="font-size: 0.78rem; color: var(--text-muted);">Kontak WhatsApp ini dipakai pada tautan bantuan di halaman pelanggan. Gunakan nomor Indonesia, misalnya 081234567890.</p>
@@ -115,9 +148,9 @@ export class OwnerPortal {
           </form>
         </section>
 
-        <div class="main-viewport owner-dashboard-content" style="padding-top: 4px;">
+        <div class="main-viewport owner-dashboard-content owner-section-panel" id="owner-dashboard" style="padding-top: 4px;" ${['staff', 'business'].includes(this.currentView) ? 'hidden' : ''}>
           <!-- KPI Summary Cards -->
-          <div class="stats-cards-grid">
+          <div class="stats-cards-grid" data-owner-panel="overview" ${this.currentView !== 'overview' ? 'hidden' : ''}>
             <div class="stat-card">
               <div class="stat-card-title">Pembayaran Masuk Hari Ini</div>
               <div class="stat-card-val" style="color: var(--primary);">
@@ -160,7 +193,7 @@ export class OwnerPortal {
           </div>
 
           <!-- Revenue Trend Chart (SVG) -->
-          <div class="chart-container-card">
+          <div class="chart-container-card" data-owner-panel="overview" ${this.currentView !== 'overview' ? 'hidden' : ''}>
             <div class="chart-header">
               <div>
                 <h3>Grafik Tren Pendapatan 7 Hari Terakhir</h3>
@@ -177,7 +210,7 @@ export class OwnerPortal {
           </div>
 
           <!-- Cash vs Non-Cash Recap -->
-          <div class="cash-recap-box">
+          <div class="cash-recap-box" data-owner-panel="overview" ${this.currentView !== 'overview' ? 'hidden' : ''}>
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <span style="font-weight: 800; font-size: 0.88rem;">Rekap Kas & Pembayaran</span>
               <span style="font-size: 0.8rem; font-weight: 700; color: var(--primary);">
@@ -201,7 +234,7 @@ export class OwnerPortal {
           </div>
 
           <!-- Service Catalog Management Table -->
-          <div class="active-order-card">
+          <div class="active-order-card owner-service-catalog" id="owner-services" data-owner-panel="services" ${this.currentView !== 'services' ? 'hidden' : ''}>
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <div>
                 <h3 style="font-size: 1.05rem; font-weight: 800;">Kelola Katalog Layanan & Harga</h3>
@@ -253,7 +286,7 @@ export class OwnerPortal {
           </div>
 
           <!-- Recent Audit Trail Snippet -->
-          <div class="active-order-card">
+          <div class="active-order-card owner-audit-trail" id="owner-history" data-owner-panel="history" ${this.currentView !== 'history' ? 'hidden' : ''}>
             <h4 style="font-size: 0.95rem; font-weight: 800; margin-bottom: 6px;">
               🔍 Jejak Audit Perubahan Status Terakhir (Supabase RLS Protected)
             </h4>
@@ -275,6 +308,13 @@ export class OwnerPortal {
           </div>
         </div>
       </div>
+      ${websiteLayout ? `
+        <footer class="public-site-footer web-owner-footer">
+          <a class="public-site-brand" href="#owner-page-top"><img src="assets/logo.jpg" alt=""><span><strong>KlinLaundry</strong><small>Laundry untuk sehari-hari</small></span></a>
+          <p>Kelola layanan dan pantau operasional laundry Anda.</p>
+          <span>© ${new Date().getFullYear()} KlinLaundry</span>
+        </footer>
+      </div>` : ''}
     `;
 
     this.attachEventListeners();
@@ -320,6 +360,18 @@ export class OwnerPortal {
   }
 
   attachEventListeners() {
+    document.getElementById('btn-web-owner-logout')?.addEventListener('click', () => window.klinApp?.logout());
+
+    this.container.querySelectorAll('[data-owner-view]').forEach(button => {
+      button.addEventListener('click', () => {
+        const view = button.dataset.ownerView;
+        if (!['overview', 'staff', 'services', 'business', 'history'].includes(view)) return;
+        this.currentView = view;
+        this.render();
+        this.container.querySelector(`[data-owner-view="${view}"]`)?.focus({ preventScroll: true });
+      });
+    });
+
     const businessSettingsForm = document.getElementById('form-business-settings');
     businessSettingsForm?.addEventListener('submit', async (event) => {
       event.preventDefault();

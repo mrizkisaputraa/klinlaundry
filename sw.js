@@ -1,4 +1,4 @@
-const CACHE_NAME = 'klinlaundry-shell-v10';
+const CACHE_NAME = 'klinlaundry-shell-v15';
 const SHELL_FILES = [
   './',
   './index.html',

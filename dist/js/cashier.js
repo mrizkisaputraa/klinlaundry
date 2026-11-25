@@ -27,7 +27,8 @@ export class CashierPortal {
       paymentMethod: 'cash',
       paidAmount: 0,
       notes: '',
-      photoPreview: null
+      photoPreview: null,
+      requestId: null
     };
 
     realtimeBus.on('data_refreshed', () => {
@@ -38,10 +39,30 @@ export class CashierPortal {
   render() {
     if (!this.container) return;
 
+    const websiteLayout = document.documentElement.classList.contains('public-website');
+    const currentUser = store.getCurrentUser();
+
     this.container.innerHTML = `
-      <div class="cashier-wrapper">
+      ${websiteLayout ? `
+        <div class="public-site web-cashier-site">
+          <header class="public-site-header web-cashier-header">
+            <a class="public-site-brand" href="#cashier-dashboard" aria-label="KlinLaundry, panel kasir">
+              <img src="assets/logo.jpg" alt="">
+              <span><strong>KlinLaundry</strong><small>Laundry untuk sehari-hari</small></span>
+            </a>
+            <nav class="public-site-nav web-cashier-nav" aria-label="Navigasi panel kasir">
+              <button type="button" class="public-nav-link cashier-view-nav ${this.currentView === 'orders' ? 'cashier-view-active' : ''}" aria-pressed="${this.currentView === 'orders'}" aria-controls="cashier-content" data-cashier-view="orders">Pesanan</button>
+              <button type="button" class="public-nav-link cashier-view-nav ${this.currentView === 'new_order' ? 'cashier-view-active' : ''}" aria-pressed="${this.currentView === 'new_order'}" aria-controls="cashier-content" data-cashier-view="new_order">Transaksi Baru</button>
+            </nav>
+            <div class="web-cashier-session">
+              <span class="web-cashier-greeting">Halo, ${escapeHtml(currentUser?.full_name?.split(' ')[0] || 'Kasir')}</span>
+              <button type="button" class="web-cashier-logout" id="btn-web-cashier-logout">Keluar</button>
+            </div>
+          </header>
+      ` : ''}
+      <div class="cashier-wrapper ${websiteLayout ? 'web-cashier-wrapper' : ''}">
         <!-- Top Cashier Header & Navigation Tabs -->
-        <div class="cashier-dashboard-header">
+        <div class="cashier-dashboard-header" id="cashier-dashboard">
           <div>
             <h2 style="font-size: 1.15rem; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
               <span style="font-size: 1.3rem;">🏷️</span> Panel Kasir / POS
@@ -50,17 +71,25 @@ export class CashierPortal {
               Input transaksi kilat, kelola antrean cuci & pembaruan status berkala.
             </p>
           </div>
-          <div style="display: flex; gap: 8px;">
-            <button class="btn-primary" id="btn-toggle-new-order">
-              ${this.currentView === 'new_order' ? '📋 Lihat Daftar Pesanan' : '➕ Transaksi Baru (<60d)'}
-            </button>
-          </div>
+          ${!websiteLayout ? `
+            <div class="cashier-view-tabs" role="tablist" aria-label="Pilih tampilan kasir">
+              <button type="button" class="cashier-view-tab ${this.currentView === 'orders' ? 'active' : ''}" role="tab" aria-selected="${this.currentView === 'orders'}" aria-controls="cashier-content" data-cashier-view="orders">Daftar Pesanan</button>
+              <button type="button" class="cashier-view-tab ${this.currentView === 'new_order' ? 'active' : ''}" role="tab" aria-selected="${this.currentView === 'new_order'}" aria-controls="cashier-content" data-cashier-view="new_order">Transaksi Baru</button>
+            </div>
+          ` : ''}
         </div>
 
-        <div class="main-viewport" style="padding-top: 4px;">
+        <div class="main-viewport cashier-view-${this.currentView}" id="cashier-content" role="tabpanel" style="padding-top: 4px;">
           ${this.currentView === 'new_order' ? this.renderNewOrderView() : this.renderOrderListView()}
         </div>
       </div>
+      ${websiteLayout ? `
+        <footer class="public-site-footer web-cashier-footer">
+          <a class="public-site-brand" href="#cashier-dashboard"><img src="assets/logo.jpg" alt=""><span><strong>KlinLaundry</strong><small>Laundry untuk sehari-hari</small></span></a>
+          <p>Kelola pesanan dan pembaruan status cucian.</p>
+          <span>© ${new Date().getFullYear()} KlinLaundry</span>
+        </footer>
+      </div>` : ''}
     `;
 
     this.attachEventListeners();
@@ -93,7 +122,7 @@ export class CashierPortal {
 
     return `
       <!-- Filter and Search Bar -->
-      <div style="display: flex; flex-direction: column; gap: 10px;">
+      <div class="cashier-list-controls">
         <div class="search-input-wrapper">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
           <input type="text" id="cashier-search-input" value="${escapeHtml(this.searchQuery)}" placeholder="Cari No. Nota, Kode Lacak, Nama, atau No. HP...">
@@ -319,14 +348,17 @@ export class CashierPortal {
   }
 
   attachEventListeners() {
-    // Toggle New Order View
-    const toggleBtn = document.getElementById('btn-toggle-new-order');
-    if (toggleBtn) {
-      toggleBtn.addEventListener('click', () => {
-        this.currentView = this.currentView === 'new_order' ? 'orders' : 'new_order';
+    document.getElementById('btn-web-cashier-logout')?.addEventListener('click', () => window.klinApp?.logout());
+
+    this.container.querySelectorAll('[data-cashier-view]').forEach(button => {
+      button.addEventListener('click', () => {
+        const view = button.dataset.cashierView;
+        if (!['orders', 'new_order'].includes(view)) return;
+        this.currentView = view;
         this.render();
+        this.container.querySelector(`[data-cashier-view="${view}"]`)?.focus({ preventScroll: true });
       });
-    }
+    });
 
     // Filter pills
     this.container.querySelectorAll('.filter-pill').forEach(btn => {
@@ -611,12 +643,15 @@ export class CashierPortal {
         }
 
         const originalLabel = submitButton?.textContent;
+        const requestId = this.posState.requestId || createOrderRequestId();
+        this.posState.requestId = requestId;
         if (submitButton) {
           submitButton.disabled = true;
           submitButton.textContent = 'Menyimpan nota…';
         }
         try {
           const createdOrder = await store.createOrder({
+            requestId,
             customerId: custId,
             customerName,
             customerPhone,
@@ -627,6 +662,7 @@ export class CashierPortal {
             paidAmount: paid,
             notes
           });
+          this.posState.requestId = null;
           if (photoFile && createdOrder?.id) {
             try {
               await store.uploadOrderPhoto(createdOrder.id, photoFile, notes);
@@ -637,8 +673,14 @@ export class CashierPortal {
           this.posState.selectedItems = [];
           this.currentView = 'orders';
           this.render();
+          if (createdOrder?.wasDeduplicated) {
+            window.klinApp?.showToast('Nota sudah tersimpan', 'Transaksi sebelumnya ditemukan. Nota ganda tidak dibuat.', 'info');
+          }
           if (createdOrder) this.openThermalReceiptModal(createdOrder.id);
         } catch (error) {
+          if (/Permintaan ini sudah dipakai untuk transaksi lain/i.test(error?.message || '')) {
+            this.posState.requestId = null;
+          }
           showAppError(error, 'Transaksi gagal disimpan');
         } finally {
           if (submitButton?.isConnected) {
@@ -717,4 +759,15 @@ export class CashierPortal {
 
     modal.classList.add('open');
   }
+}
+
+function createOrderRequestId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+  else bytes.forEach((_, index) => { bytes[index] = Math.floor(Math.random() * 256); });
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }

@@ -1,4 +1,4 @@
-import { normalizePhone, supabase } from './supabase.js';
+import { normalizePhone, supabase } from './supabase.js?v=20261120-complete-polish';
 
 class EventBus {
   constructor() { this.listeners = {}; }
@@ -216,6 +216,29 @@ class Store {
     }
   }
 
+  async verifyCustomerSignupEmail(email, token) {
+    try {
+      const authUser = await supabase.verifyEmailSignupOtp(email, token);
+      await this.setProfile(authUser);
+      if (this.currentUser.role !== 'customer') {
+        throw new Error('Akun ini bukan akun pelanggan. Pilih tab Kasir & Pemilik untuk masuk sebagai staf.');
+      }
+      if (!this.currentUser.customerId) {
+        throw new Error('Profil pelanggan belum tersedia. Minta pengelola menjalankan migrasi Supabase terbaru.');
+      }
+      await this.refreshWorkspace();
+      realtimeBus.emit('user_logged_in', this.currentUser);
+      return this.currentUser;
+    } catch (error) {
+      if (supabase.session && !isNetworkError(error)) await this.logout();
+      throw error;
+    }
+  }
+
+  async resendCustomerSignupEmail(email) {
+    return supabase.resendEmailSignupOtp(email);
+  }
+
   async registerStaffWithPassword(email, password, fullName, requestedRole) {
     if (!fullName?.trim()) throw new Error('Nama lengkap wajib diisi.');
     if (!['cashier', 'admin'].includes(requestedRole)) throw new Error('Pilih peran kasir atau pemilik.');
@@ -251,7 +274,9 @@ class Store {
   async requestPasswordRecovery(email) {
     const cleanEmail = String(email || '').trim();
     if (!cleanEmail) throw new Error('Masukkan alamat email akun Anda.');
-    const redirectTo = new URL('reset-password.html', window.location.href).toString();
+    const redirectTo = window.location.hostname === 'appassets.androidplatform.net'
+      ? 'klinlaundry://reset-password'
+      : new URL('reset-password.html', window.location.href).toString();
     await supabase.requestPasswordRecovery(cleanEmail, redirectTo);
   }
 
@@ -550,12 +575,14 @@ class Store {
     })));
   }
 
-  async createOrder({ customerId, customerName = '', customerPhone = '', items, isExpress, discount = 0, paymentMethod, paidAmount = 0, notes = '' }) {
+  async createOrder({ requestId, customerId, customerName = '', customerPhone = '', items, isExpress, discount = 0, paymentMethod, paidAmount = 0, notes = '' }) {
+    if (!requestId) throw new Error('ID transaksi tidak tersedia. Muat ulang form sebelum mencoba lagi.');
     if (!items?.length) throw new Error('Tambahkan layanan ke pesanan terlebih dahulu.');
     if (items.length > 20) throw new Error('Satu nota maksimal berisi 20 layanan.');
-    const created = await supabase.request('/rest/v1/rpc/create_laundry_order_multi', {
+    const created = await supabase.request('/rest/v1/rpc/create_laundry_order_multi_idempotent', {
       method: 'POST',
       body: {
+        p_request_id: requestId,
         p_customer_id: customerId || null,
         p_customer_name: customerName || null,
         p_customer_phone: customerPhone || null,
@@ -572,11 +599,12 @@ class Store {
     });
     await this.refreshWorkspace();
     const order = this.getOrderById(created.order_id);
-    if (order) {
+    if (!order) throw new Error('Transaksi sudah diproses, tetapi nota belum muncul di daftar. Coba lagi; permintaan ini mencegah nota ganda.');
+    if (order && !created.deduplicated) {
       playChime('normal');
       realtimeBus.emit('realtime_event', { title: 'Pesanan baru dibuat', message: `Nota ${order.receipt_no} berhasil disimpan.`, type: 'success' });
     }
-    return order;
+    return order ? { ...order, wasDeduplicated: Boolean(created.deduplicated) } : order;
   }
 
   async advanceOrderStatus(orderId) {
@@ -709,9 +737,36 @@ export function showAppError(message, title = 'Tindakan gagal') {
   const text = typeof message === 'string' ? message : message?.message || 'Terjadi kesalahan. Silakan coba lagi.';
   if (typeof window !== 'undefined' && window.klinApp?.showToast) {
     window.klinApp.showToast(title, text, 'warning');
-  } else if (typeof window !== 'undefined') {
-    window.alert(text);
+    return;
   }
+  if (typeof document === 'undefined') return;
+
+  let container = document.getElementById('toast-container');
+  if (!container) {
+    container = document.createElement('aside');
+    container.id = 'toast-container';
+    container.className = 'toast-container';
+    container.setAttribute('aria-live', 'assertive');
+    container.setAttribute('aria-atomic', 'false');
+    document.body.appendChild(container);
+  }
+
+  const toast = document.createElement('div');
+  toast.className = 'toast warning';
+  toast.setAttribute('role', 'alert');
+  const icon = document.createElement('span');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.textContent = '⚠️';
+  const content = document.createElement('div');
+  content.className = 'toast-content';
+  const heading = document.createElement('h4');
+  heading.textContent = title;
+  const detail = document.createElement('p');
+  detail.textContent = text;
+  content.append(heading, detail);
+  toast.append(icon, content);
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 5000);
 }
 
 function emptyMetrics() {
