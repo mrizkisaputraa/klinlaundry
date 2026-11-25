@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f1f5f9">
+  <title>KlinLaundry - Manajemen Transaksi & Pelacakan Cucian (Supabase)</title>
+  <meta name="description" content="Aplikasi laundry untuk pencatatan transaksi kasir POS dan pelacakan status cucian berbasis Supabase.">
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpg">
+  
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Core Design System CSS -->
+  <link rel="stylesheet" href="css/style.css?v=20261019-login-cleanup">
+</head>
+<body>
+
+  <!-- Top Global Application Control Bar -->
+  <header class="top-control-bar" role="banner">
+    <div class="brand-badge">
+      <img src="assets/logo.jpg" alt="Logo KlinLaundry" width="38" height="38">
+      <div class="brand-info">
+        <h1>KlinLaundry</h1>
+        <p>Laundry Suite v2.0</p>
+      </div>
+    </div>
+
+    <!-- Database sync status -->
+    <div class="realtime-pill" title="Sumber data aplikasi">
+      <span class="realtime-dot"></span>
+      <span>Supabase</span>
+    </div>
+
+    <!-- Role Switcher -->
+    <nav class="role-switcher-container" aria-label="Pilih Peran Pengguna">
+      <button type="button" class="role-btn" data-role="login" id="role-btn-login">
+        <span>🔑</span> Masuk
+      </button>
+      <button type="button" class="role-btn" data-role="customer" id="role-btn-customer">
+        <span>📱</span> Pelanggan
+      </button>
+      <button type="button" class="role-btn" data-role="cashier" id="role-btn-cashier">
+        <span>🏷️</span> Kasir POS
+      </button>
+      <button type="button" class="role-btn" data-role="owner" id="role-btn-owner">
+        <span>📊</span> Pemilik Usaha
+      </button>
+    </nav>
+
+    <!-- User Session Slot -->
+    <div id="user-session-slot"></div>
+
+    <!-- Top Action Utilities -->
+    <div class="top-actions">
+      <button type="button" class="icon-btn" id="btn-toggle-frame" title="Ganti Mode Tampilan (Ponsel / Layar Penuh)">
+        📱
+      </button>
+      <button type="button" class="icon-btn" id="btn-toggle-theme" title="Mode Gelap / Terang">
+        🌓
+      </button>
+      <button type="button" class="icon-btn" id="btn-refresh-data" title="Muat ulang data Supabase">
+        ↻
+      </button>
+    </div>
+  </header>
+
+  <!-- Master App Container with Dual View Support (Mobile Frame or Full Desktop) -->
+  <main class="app-container mode-full-width" id="main-app-container">
+    <div class="mobile-frame-shell">
+      <!-- Simulated Phone Status Bar -->
+      <div class="phone-notch-bar">
+        <span id="phone-clock">12:30</span>
+        <div class="notch-island"></div>
+        <span>📶 5G 🔋 98%</span>
+      </div>
+
+      <!-- Main Slot Where Customer, Cashier, or Owner View is Rendered -->
+      <div id="portal-content-slot" style="display: flex; flex-direction: column; flex: 1;">
+        <!-- Injected via JavaScript modules -->
+      </div>
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       GLOBAL MODALS
+       ===================================================================== -->
+
+  <!-- 1. Guest Track Modal -->
+  <div class="modal-overlay" id="guest-track-modal" role="dialog" aria-modal="true" aria-labelledby="guest-track-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="guest-track-title">🔍 Lacak Status Cucian (Mode Tamu)</h3>
+        <button type="button" class="modal-close-btn" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="guest-track-form">
+        <div class="modal-body">
+          <p style="font-size: 0.85rem; color: var(--text-muted);">
+            Masukkan kode lacak unik dari nota, atau nomor nota dan 4 digit terakhir nomor WhatsApp Anda.
+          </p>
+          <div class="form-group">
+            <label for="modal-track-code">Kode Lacak atau No. Nota:</label>
+            <input type="text" id="modal-track-code" required placeholder="Contoh: KLIN8891 atau KL-261007-1001">
+          </div>
+          <div class="form-group">
+            <label for="modal-track-phone">4 Digit Terakhir No. HP (Bila pakai No. Nota):</label>
+            <input type="text" id="modal-track-phone" maxlength="4" placeholder="Contoh: 6789">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="true">Batal</button>
+          <button type="submit" class="btn-primary">Lacak Sekarang</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Thermal POS Receipt Modal -->
+  <div class="modal-overlay" id="thermal-receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
+    <div class="modal-content" style="max-width: 400px;">
+      <div class="modal-header">
+        <h3 id="receipt-title">🖨️ Cetak Nota Thermal POS</h3>
+        <button type="button" class="modal-close-btn" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body" id="thermal-receipt-modal-body">
+        <!-- Rendered receipt content -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" data-close-modal="true">Tutup</button>
+        <button type="button" class="btn-primary" onclick="window.print()">Cetak Thermal (58mm)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Record Remaining Payment Modal -->
+  <div class="modal-overlay" id="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="payment-title">Terima Pembayaran</h3>
+        <button type="button" class="modal-close-btn" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="payment-form">
+        <input type="hidden" id="payment-order-id">
+        <div class="modal-body">
+          <div class="payment-due-summary">
+            <span>Sisa tagihan</span>
+            <strong id="payment-balance-label">Rp 0</strong>
+          </div>
+          <div class="form-group">
+            <label for="payment-amount-input">Jumlah pembayaran (Rp)</label>
+            <input type="number" id="payment-amount-input" min="1" step="1" required inputmode="numeric">
+          </div>
+          <div class="form-group">
+            <label for="payment-method-select">Metode pembayaran</label>
+            <select id="payment-method-select" required>
+              <option value="cash">Tunai</option>
+              <option value="qris">QRIS</option>
+              <option value="transfer">Transfer</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="true">Batal</button>
+          <button type="submit" class="btn-success">Simpan Pembayaran</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Rollback Status Modal (With Mandatory Reason Note) -->
+  <div class="modal-overlay" id="rollback-reason-modal" role="dialog" aria-modal="true" aria-labelledby="rollback-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="rollback-title" style="color: var(--danger);">↩️ Mundurkan Status Cucian</h3>
+        <button type="button" class="modal-close-btn" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="rollback-form">
+        <input type="hidden" id="rollback-order-id">
+        <div class="modal-body">
+          <p style="font-size: 0.85rem; color: var(--text-muted);">
+            Sesuai fungsi Supabase <code>rollback_order_status()</code>, pemunduran status memerlukan pencatatan alasan wajib dalam audit trail.
+          </p>
+          <div style="font-weight: 700; font-size: 0.95rem; margin-bottom: 6px;">
+            Nomor Pesanan: <span id="rollback-order-receipt" style="color: var(--primary);"></span>
+          </div>
+          <div class="form-group">
+            <label for="rollback-target-status">Pilih Status Tujuan:</label>
+            <select id="rollback-target-status" required>
+              <!-- Populated by JS -->
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="rollback-reason-text">Alasan Pemunduran Status (Wajib):</label>
+            <textarea id="rollback-reason-text" rows="3" required placeholder="Contoh: Perlu dibilas ulang karena sisa noda minyak di kerah belum tuntas..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="true">Batal</button>
+          <button type="submit" class="btn-danger">Konfirmasi Mundurkan Status</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Add Service Modal (Owner) -->
+  <div class="modal-overlay" id="add-service-modal" role="dialog" aria-modal="true" aria-labelledby="add-service-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="add-service-title">➕ Tambah Layanan Baru</h3>
+        <button type="button" class="modal-close-btn" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="add-service-form">
+        <input type="hidden" id="svc-id-input">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="svc-name-input">Nama Layanan:</label>
+            <input type="text" id="svc-name-input" required placeholder="Contoh: Cuci Boneka Besar / Helm">
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group">
+              <label for="svc-unit-select">Satuan:</label>
+              <select id="svc-unit-select">
+                <option value="kg">kg (Kilogram)</option>
+                <option value="pcs">pcs (Satuan)</option>
+                <option value="pair">pair (Pasang)</option>
+                <option value="m2">m2 (Meter Persegi)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="svc-price-input">Tarif (Rp):</label>
+              <input type="number" id="svc-price-input" required min="1000" step="500" placeholder="25000">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="svc-hours-input">Estimasi Waktu Pengerjaan (Jam):</label>
+            <input type="number" id="svc-hours-input" value="48" min="1" step="1">
+          </div>
+          <div class="form-group">
+            <label for="svc-express-input">Tambahan Express (%):</label>
+            <input type="number" id="svc-express-input" value="50" min="0" max="999.99" step="0.01">
+          </div>
+          <div class="form-group">
+            <label for="svc-desc-input">Deskripsi Singkat:</label>
+            <textarea id="svc-desc-input" rows="2" placeholder="Penjelasan cara pencucian dan keunggulan..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="true">Batal</button>
+          <button type="submit" class="btn-primary">Simpan Layanan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Live Toast Alert Container -->
+  <aside class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></aside>
+
+  <!-- Application Bootstrap Module -->
+  <script type="module" src="js/app.js?v=20261019-staff-approval-debug"></script>
+</body>
+</html>

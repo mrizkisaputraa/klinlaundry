@@ -9,7 +9,13 @@ android-app/app/build/
 Thumbs.db
 node_modules/
 coverage/
-dist/
+dist/*
+!dist/index.html
+!dist/reset-password.html
+!dist/css/
+!dist/js/
+!dist/assets/
+!dist/js/supabase-config.js
 .env
 .env.*
 !.env.example
