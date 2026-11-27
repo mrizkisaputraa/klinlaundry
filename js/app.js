@@ -6,7 +6,7 @@
 // Keep the same module URL used by the portal modules so they share one store
 // instance and one realtime event bus.
 import { store, realtimeBus, escapeHtml, showAppError } from './store.js';
-import { CustomerPortal } from './customer.js?v=20261124-customer-website-v3';
+import { CustomerPortal } from './customer.js?v=20261126-customer-calculator-v1';
 import { CashierPortal } from './cashier.js?v=20261125-staff-nav-fix';
 import { OwnerPortal } from './owner.js?v=20261125-staff-nav-fix';
 import { LoginPortal } from './login.js?v=20261124-login-cleanup';

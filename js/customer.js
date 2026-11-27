@@ -556,29 +556,52 @@ export class CustomerPortal {
       </div>
 
       ${services.length ? `<!-- Cost Calculator Widget -->
-      <div class="calc-widget">
-        <h4 style="font-size: 0.95rem; font-weight: 800; color: var(--primary);">
-          🧮 Kalkulator Estimasi Biaya Cucian
-        </h4>
-        <div class="calc-row">
-          <label style="font-size: 0.82rem; font-weight: 700;">Pilih Layanan:</label>
-          <select id="calc-service-select" style="flex: 1;">
-            ${services.map(s => `<option value="${s.id}" data-price="${s.price}" data-express="${s.express_surcharge_pct || 0}" data-unit="${s.unit}">${s.name} (Rp ${s.price.toLocaleString('id-ID')}/${s.unit})</option>`).join('')}
+      <section class="calc-widget" aria-labelledby="calc-widget-title">
+        <header class="calc-widget-header">
+          <h4 id="calc-widget-title">🧮 Estimasi Biaya Cucian</h4>
+          <p>Pilih layanan dan masukkan jumlah cucian. Tarif dikalikan jumlah; Express menambahkan biaya sesuai layanan.</p>
+        </header>
+        <div class="calc-field">
+          <label for="calc-service-select">Pilih layanan</label>
+          <select id="calc-service-select">
+            ${services.map(s => `<option value="${escapeHtml(s.id)}" data-price="${Number(s.price) || 0}" data-express="${Number(s.express_surcharge_pct) || 0}" data-unit="${escapeHtml(s.unit)}">${escapeHtml(s.name)} (Rp ${Number(s.price || 0).toLocaleString('id-ID')}/${escapeHtml(s.unit)})</option>`).join('')}
           </select>
         </div>
-        <div class="calc-row">
-          <label style="font-size: 0.82rem; font-weight: 700;">Perkiraan Jumlah:</label>
-          <input type="number" id="calc-qty-input" value="3" min="1" step="0.5" style="width: 100px;">
+        <div class="calc-fields-grid">
+          <div class="calc-field calc-quantity-field">
+            <label for="calc-qty-input">Jumlah cucian (<span id="calc-qty-unit" class="calc-qty-unit">kg</span>)</label>
+            <input type="number" id="calc-qty-input" value="1" min="1" step="1" inputmode="decimal" aria-describedby="calc-qty-help">
+            <small id="calc-qty-help" class="calc-field-help">Masukkan perkiraan jumlah cucian.</small>
+          </div>
+          <div class="calc-express-card" id="calc-express-card">
+            <label class="calc-express-choice" for="calc-express-chk">
+              <input type="checkbox" id="calc-express-chk" aria-describedby="calc-express-help">
+              <span class="calc-express-copy">
+                <strong>Paket Express</strong>
+                <small id="calc-express-help">Pilih jika ingin menggunakan layanan Express.</small>
+              </span>
+            </label>
+            <span class="calc-express-rate" id="calc-express-rate">+0%</span>
+          </div>
         </div>
-        <div class="calc-row">
-          <label style="font-size: 0.82rem; font-weight: 700;">Paket Express (tambahan sesuai layanan):</label>
-          <input type="checkbox" id="calc-express-chk">
+        <div class="calc-breakdown" aria-label="Rincian estimasi biaya">
+          <div class="calc-breakdown-row">
+            <div><strong>Biaya layanan</strong><small id="calc-base-detail"></small></div>
+            <strong id="calc-base-result">—</strong>
+          </div>
+          <div class="calc-breakdown-row">
+            <div><strong id="calc-express-breakdown-label">Tambahan Express</strong><small id="calc-express-breakdown-detail">Belum dipilih</small></div>
+            <strong id="calc-express-result">—</strong>
+          </div>
         </div>
-        <div class="calc-total-box">
-          <span style="font-weight: 700; font-size: 0.88rem;">Estimasi Total:</span>
-          <span class="calc-total-val" id="calc-total-result">Rp 27.000</span>
+        <div class="calc-total-box" aria-live="polite" aria-atomic="true">
+          <div class="calc-total-copy">
+            <strong>Perkiraan total</strong>
+            <small>Total akhir mengikuti hasil penimbangan atau pemeriksaan cucian.</small>
+          </div>
+          <span class="calc-total-val" id="calc-total-result">—</span>
         </div>
-      </div>` : '<div class="active-order-card"><strong>Belum ada layanan aktif.</strong><span>Daftar layanan akan muncul setelah pemilik menambahkannya.</span></div>'}
+      </section>` : '<div class="active-order-card"><strong>Belum ada layanan aktif.</strong><span>Daftar layanan akan muncul setelah pemilik menambahkannya.</span></div>'}
 
       <!-- Full Services List -->
       <div class="services-grid" style="margin-top: 10px;">
@@ -846,6 +869,16 @@ export class CustomerPortal {
     const calcSelect = document.getElementById('calc-service-select');
     const calcQty = document.getElementById('calc-qty-input');
     const calcExp = document.getElementById('calc-express-chk');
+    const calcQtyUnit = document.getElementById('calc-qty-unit');
+    const calcQtyHelp = document.getElementById('calc-qty-help');
+    const calcExpressCard = document.getElementById('calc-express-card');
+    const calcExpressHelp = document.getElementById('calc-express-help');
+    const calcExpressRate = document.getElementById('calc-express-rate');
+    const calcBaseDetail = document.getElementById('calc-base-detail');
+    const calcBaseResult = document.getElementById('calc-base-result');
+    const calcExpressBreakdownLabel = document.getElementById('calc-express-breakdown-label');
+    const calcExpressBreakdownDetail = document.getElementById('calc-express-breakdown-detail');
+    const calcExpressResult = document.getElementById('calc-express-result');
     const calcTotal = document.getElementById('calc-total-result');
 
     const updateCalc = () => {
@@ -853,25 +886,69 @@ export class CustomerPortal {
       const opt = calcSelect.selectedOptions[0];
       if (!opt) return;
       const fractional = ['kg', 'm2'].includes(opt.dataset.unit);
-      calcQty.min = fractional ? '0.5' : '1';
+      const minimum = fractional ? 0.5 : 1;
+      const unit = opt.dataset.unit;
+      const unitLabel = ({ kg: 'kg', m2: 'm²', pcs: 'pcs', pair: 'pasang' })[unit] || unit;
+      calcQty.min = String(minimum);
       calcQty.step = fractional ? '0.5' : '1';
       const enteredQty = Number(calcQty.value);
-      if (!Number.isFinite(enteredQty) || enteredQty < Number(calcQty.min)) {
+      if (!Number.isFinite(enteredQty) || enteredQty < minimum) {
         calcQty.value = calcQty.min;
       } else if (!fractional && !Number.isInteger(enteredQty)) {
         calcQty.value = String(Math.max(1, Math.ceil(enteredQty)));
       }
+
+      if (calcQtyUnit) calcQtyUnit.textContent = unitLabel;
+      if (calcQtyHelp) {
+        const quantityHelp = {
+          kg: 'Masukkan perkiraan berat. Contoh: 2,5 kg.',
+          m2: 'Masukkan perkiraan luas dalam m².',
+          pcs: 'Masukkan jumlah barang.',
+          pair: 'Masukkan jumlah pasang.',
+        };
+        calcQtyHelp.textContent = quantityHelp[unit] || `Masukkan jumlah dalam ${unitLabel}.`;
+      }
+
       const unitPrice = Number(opt.getAttribute('data-price')) || 0;
       const qty = Number(calcQty.value) || 0;
-      let total = unitPrice * qty;
-      if (calcExp && calcExp.checked) {
-        total *= 1 + (Number(opt.getAttribute('data-express')) || 0) / 100;
+      const baseTotal = unitPrice * qty;
+      const expressPercent = Math.max(0, Number(opt.getAttribute('data-express')) || 0);
+      const expressAvailable = expressPercent > 0;
+      if (calcExp) {
+        calcExp.disabled = !expressAvailable;
+        if (!expressAvailable) calcExp.checked = false;
       }
-      calcTotal.innerText = 'Rp ' + Math.round(total).toLocaleString('id-ID');
+      const expressSelected = Boolean(calcExp?.checked && expressAvailable);
+      const expressTotal = expressSelected ? baseTotal * expressPercent / 100 : 0;
+      const formatMoney = value => `Rp ${Math.round(value).toLocaleString('id-ID')}`;
+      const formatQuantity = value => value.toLocaleString('id-ID', { maximumFractionDigits: 2 });
+
+      if (calcBaseDetail) calcBaseDetail.textContent = `${formatQuantity(qty)} ${unitLabel} × ${formatMoney(unitPrice)}/${unitLabel}`;
+      if (calcBaseResult) calcBaseResult.textContent = formatMoney(baseTotal);
+      if (calcExpressCard) calcExpressCard.classList.toggle('is-unavailable', !expressAvailable);
+      if (calcExpressRate) calcExpressRate.textContent = expressAvailable ? `+${formatQuantity(expressPercent)}%` : 'Tidak tersedia';
+      if (calcExpressHelp) {
+        calcExpressHelp.textContent = expressAvailable
+          ? `Tambahan ${formatQuantity(expressPercent)}% dari biaya layanan.`
+          : 'Express tidak tersedia untuk layanan ini.';
+      }
+      if (calcExpressBreakdownLabel) {
+        calcExpressBreakdownLabel.textContent = expressSelected
+          ? `Tambahan Express (${formatQuantity(expressPercent)}%)`
+          : 'Tambahan Express';
+      }
+      if (calcExpressBreakdownDetail) {
+        calcExpressBreakdownDetail.textContent = !expressAvailable
+          ? 'Tidak tersedia untuk layanan ini'
+          : expressSelected ? `${formatQuantity(expressPercent)}% dari biaya layanan` : 'Tidak dipilih';
+      }
+      if (calcExpressResult) calcExpressResult.textContent = expressSelected ? formatMoney(expressTotal) : '—';
+      calcTotal.textContent = formatMoney(baseTotal + expressTotal);
     };
 
     if (calcSelect) calcSelect.addEventListener('change', updateCalc);
     if (calcQty) calcQty.addEventListener('input', updateCalc);
+    if (calcExp) calcExp.addEventListener('change', updateCalc);
     updateCalc();
     // Senior mode toggle in account
     const accSeniorChk = document.getElementById('account-senior-chk');
