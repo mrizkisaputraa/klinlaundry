@@ -28,6 +28,7 @@ KlinLaundry menyediakan aplikasi web dan APK Android yang menampilkan website ya
    - `supabase/migrations/20261021000000_fix_staff_access_request_result_types.sql`
    - `supabase/migrations/20261024000000_order_multi_item_validation.sql`
    - `supabase/migrations/20261120000000_order_creation_idempotency.sql`
+   - `supabase/migrations/20261127000000_restore_express_surcharge_column.sql` (repair for databases where the Express surcharge column is missing)
 3. Buat akun pemilik pertama melalui Authentication. Tetapkan role `admin` secara manual sekali untuk akun tepercaya yang akan mengelola persetujuan staf:
 
    ```sql
