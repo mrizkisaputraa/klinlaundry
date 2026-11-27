@@ -1418,6 +1418,14 @@ body {
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
+.receipt-modal-footer {
+  flex-wrap: wrap;
+}
+
+.receipt-modal-footer > button {
+  flex: 1 1 145px;
+}
+
 .payment-due-summary {
   display: flex;
   align-items: center;

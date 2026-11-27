@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Core Design System CSS -->
-  <link rel="stylesheet" href="css/style.css?v=20261125-staff-nav-fix">
+  <link rel="stylesheet" href="css/style.css?v=20261127-receipt-share">
 </head>
 <body>
 
@@ -123,17 +123,19 @@
 
   <!-- 2. Thermal POS Receipt Modal -->
   <div class="modal-overlay" id="thermal-receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
-    <div class="modal-content" style="max-width: 400px;">
+    <div class="modal-content" style="max-width: 520px;">
       <div class="modal-header">
-        <h3 id="receipt-title">🖨️ Cetak Nota Thermal POS</h3>
+        <h3 id="receipt-title">Nota Pesanan</h3>
         <button type="button" class="modal-close-btn" aria-label="Tutup">&times;</button>
       </div>
       <div class="modal-body" id="thermal-receipt-modal-body">
         <!-- Rendered receipt content -->
       </div>
-      <div class="modal-footer">
+      <div class="modal-footer receipt-modal-footer">
         <button type="button" class="btn-secondary" data-close-modal="true">Tutup</button>
-        <button type="button" class="btn-primary" onclick="window.print()">Cetak Thermal (58mm)</button>
+        <button type="button" class="btn-success" id="btn-receipt-share-whatsapp">Kirim WhatsApp</button>
+        <button type="button" class="btn-primary" id="btn-receipt-save-pdf">Simpan PDF</button>
+        <button type="button" class="btn-secondary" id="btn-receipt-print-thermal">Cetak Thermal (58mm)</button>
       </div>
     </div>
   </div>
@@ -262,6 +264,6 @@
   <aside class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></aside>
 
   <!-- Application Bootstrap Module -->
-  <script type="module" src="js/app.js?v=20261125-staff-nav-fix"></script>
+  <script type="module" src="js/app.js?v=20261127-receipt-share"></script>
 </body>
 </html>

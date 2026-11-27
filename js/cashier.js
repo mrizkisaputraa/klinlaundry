@@ -14,6 +14,7 @@ export class CashierPortal {
     this.currentView = 'orders'; // 'orders' | 'new_order'
     this.activeFilter = 'all'; // 'all' | 'in_progress' | 'ready' | 'done'
     this.searchQuery = '';
+    this.receiptModalActionsBound = false;
     
     // New Order Form state
     this.posState = {
@@ -433,6 +434,19 @@ export class CashierPortal {
       });
     });
 
+    if (!this.receiptModalActionsBound) {
+      document.getElementById('btn-receipt-save-pdf')?.addEventListener('click', (event) => {
+        this.openReceiptPrintWindow(event.currentTarget.dataset.orderId, 'a4');
+      });
+      document.getElementById('btn-receipt-print-thermal')?.addEventListener('click', (event) => {
+        this.openReceiptPrintWindow(event.currentTarget.dataset.orderId, 'thermal');
+      });
+      document.getElementById('btn-receipt-share-whatsapp')?.addEventListener('click', (event) => {
+        this.shareReceiptOnWhatsApp(event.currentTarget.dataset.orderId);
+      });
+      this.receiptModalActionsBound = true;
+    }
+
     // POS Form Logic
     const posForm = document.getElementById('pos-fast-form');
     if (posForm) {
@@ -700,6 +714,10 @@ export class CashierPortal {
     const modal = document.getElementById('thermal-receipt-modal');
     const container = document.getElementById('thermal-receipt-modal-body');
     if (!modal || !container) return;
+    ['btn-receipt-save-pdf', 'btn-receipt-print-thermal', 'btn-receipt-share-whatsapp'].forEach(id => {
+      const button = document.getElementById(id);
+      if (button) button.dataset.orderId = order.id;
+    });
 
     container.innerHTML = `
       <div class="thermal-receipt">
@@ -730,6 +748,136 @@ export class CashierPortal {
     `;
 
     modal.classList.add('open');
+  }
+
+  openReceiptPrintWindow(orderId, paper = 'a4') {
+    const order = store.getOrderById(orderId);
+    if (!order) return;
+
+    const settings = store.getBusinessSettings() || {};
+    const customer = store.getCustomerById(order.customer_id);
+    const plainText = (value) => {
+      const textarea = document.createElement('textarea');
+      textarea.innerHTML = String(value ?? '');
+      return textarea.value;
+    };
+    const safeText = value => escapeHtml(plainText(value));
+    const money = value => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
+    const date = new Date(order.created_at).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' });
+    const itemRows = (order.items || []).map(item => `
+      <tr>
+        <td>${safeText(item.service_name)}<small>${Number(item.qty).toLocaleString('id-ID')} ${safeText(item.unit)} × ${money(item.unit_price)}</small></td>
+        <td class="amount">${money(item.subtotal)}</td>
+      </tr>
+    `).join('');
+    const summaryRows = `
+      <tr><td>Subtotal</td><td class="amount">${money(order.subtotal)}</td></tr>
+      ${order.is_express ? `<tr><td>Biaya Express</td><td class="amount">${money(order.express_surcharge)}</td></tr>` : ''}
+      ${Number(order.discount) > 0 ? `<tr><td>Diskon</td><td class="amount">− ${money(order.discount)}</td></tr>` : ''}
+      <tr class="grand-total"><td>Total</td><td class="amount">${money(order.total)}</td></tr>
+      <tr><td>Dibayar (${safeText(order.payment_method.toUpperCase())})</td><td class="amount">${money(order.paid_amount)}</td></tr>
+      <tr class="balance"><td>Sisa pembayaran</td><td class="amount">${money(Math.max(0, order.total - order.paid_amount))}</td></tr>
+    `;
+    const isThermal = paper === 'thermal';
+    const pageRules = isThermal
+      ? '@page { size: 58mm auto; margin: 3mm; } body { width: 52mm; font-size: 10px; }'
+      : '@page { size: A4; margin: 16mm; } body { max-width: 760px; margin: 0 auto; font-size: 14px; }';
+    const html = `<!doctype html>
+      <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>Nota ${safeText(order.receipt_no)}</title>
+      <style>
+        ${pageRules}
+        * { box-sizing: border-box; }
+        body { color: #183b3b; font-family: Arial, sans-serif; line-height: 1.5; }
+        header { text-align: center; border-bottom: 2px solid #087f73; padding-bottom: 16px; margin-bottom: 20px; }
+        h1 { margin: 0; color: #087f73; font-size: 1.65em; }
+        header p, .muted { margin: 3px 0; color: #647575; }
+        .receipt-title { margin: 20px 0 10px; font-size: 1.2em; }
+        .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; margin-bottom: 20px; }
+        .meta div { overflow-wrap: anywhere; }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; background: #eef7f5; }
+        th, td { padding: 9px 7px; border-bottom: 1px solid #d8e5e2; vertical-align: top; }
+        .amount { text-align: right; white-space: nowrap; }
+        td small { display: block; color: #647575; }
+        .summary { margin-top: 14px; }
+        .summary td { border: 0; padding-top: 5px; padding-bottom: 5px; }
+        .grand-total { font-size: 1.2em; font-weight: 700; color: #087f73; }
+        .balance { font-weight: 700; }
+        .notes { padding: 10px; border: 1px solid #d8e5e2; border-radius: 6px; }
+        footer { text-align: center; border-top: 1px dashed #9aacab; margin-top: 22px; padding-top: 12px; color: #647575; }
+        ${isThermal ? `header { padding-bottom: 8px; margin-bottom: 10px; } h1 { font-size: 1.25em; } .meta { display: block; margin-bottom: 10px; } .meta div { margin: 3px 0; } th, td { padding: 5px 2px; } footer { margin-top: 12px; }` : ''}
+        @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+      </style></head><body>
+      <header>
+        <h1>${escapeHtml(settings.business_name || 'KlinLaundry')}</h1>
+        ${settings.address ? `<p>${escapeHtml(settings.address)}</p>` : ''}
+        ${settings.phone || settings.whatsapp ? `<p>${escapeHtml(settings.phone || settings.whatsapp)}</p>` : ''}
+        <p>Nota transaksi laundry</p>
+      </header>
+      <h2 class="receipt-title">Nota ${safeText(order.receipt_no)}</h2>
+      <section class="meta">
+        <div><strong>Tanggal:</strong> ${escapeHtml(date)}</div>
+        <div><strong>Pelanggan:</strong> ${safeText(customer?.full_name || 'Walk-in')}</div>
+        <div><strong>Kode lacak:</strong> ${safeText(order.tracking_code)}</div>
+        <div><strong>Kasir:</strong> ${safeText(store.getCurrentUser()?.full_name || 'Staf')}</div>
+      </section>
+      <table><thead><tr><th>Layanan</th><th class="amount">Jumlah</th></tr></thead><tbody>${itemRows}</tbody></table>
+      <table class="summary"><tbody>${summaryRows}</tbody></table>
+      ${order.notes ? `<p class="notes"><strong>Catatan:</strong> ${safeText(order.notes)}</p>` : ''}
+      <footer><strong>Terima kasih telah menggunakan layanan kami.</strong><br>Simpan nomor nota dan kode lacak untuk memeriksa status pesanan.</footer>
+      </body></html>`;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      showAppError('Izinkan pop-up untuk membuka nota, lalu pilih “Simpan sebagai PDF” pada tujuan cetak.', 'Nota siap disimpan');
+      return;
+    }
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.setTimeout(() => printWindow.print(), 350);
+  }
+
+  shareReceiptOnWhatsApp(orderId) {
+    const order = store.getOrderById(orderId);
+    if (!order) return;
+
+    const settings = store.getBusinessSettings() || {};
+    const customer = store.getCustomerById(order.customer_id);
+    const plainText = (value) => {
+      const textarea = document.createElement('textarea');
+      textarea.innerHTML = String(value ?? '');
+      return textarea.value;
+    };
+    const money = value => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
+    const businessName = plainText(settings.business_name || 'KlinLaundry');
+    const lines = [
+      `*${businessName}*`,
+      '*NOTA PESANAN*',
+      `No. nota: ${plainText(order.receipt_no)}`,
+      `Tanggal: ${new Date(order.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}`,
+      `Pelanggan: ${plainText(customer?.full_name || 'Pelanggan')}`,
+      '',
+      '*Rincian layanan:*',
+      ...(order.items || []).map(item => `• ${plainText(item.service_name)} (${Number(item.qty).toLocaleString('id-ID')} ${plainText(item.unit)}) — ${money(item.subtotal)}`),
+      ...(order.is_express ? [`Biaya Express: ${money(order.express_surcharge)}`] : []),
+      ...(Number(order.discount) > 0 ? [`Diskon: ${money(order.discount)}`] : []),
+      `*Total: ${money(order.total)}*`,
+      `Dibayar (${String(order.payment_method || 'cash').toUpperCase()}): ${money(order.paid_amount)}`,
+      `Sisa: ${money(Math.max(0, order.total - order.paid_amount))}`,
+      '',
+      `Kode lacak: *${plainText(order.tracking_code)}*`,
+      `Lacak pesanan di ${new URL('./', window.location.href).href} dengan kode di atas.`,
+      'Terima kasih.'
+    ];
+    const message = encodeURIComponent(lines.join('\n'));
+    let recipient = String(plainText(customer?.phone || '')).replace(/\D/g, '');
+    if (recipient.startsWith('0')) recipient = `62${recipient.slice(1)}`;
+    else if (recipient.startsWith('8')) recipient = `62${recipient}`;
+    const url = recipient ? `https://wa.me/${recipient}?text=${message}` : `https://wa.me/?text=${message}`;
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 
   openRollbackModal(orderId) {
