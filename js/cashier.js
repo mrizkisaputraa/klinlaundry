@@ -326,7 +326,7 @@ export class CashierPortal {
             </div>
             <div class="form-group">
               <label>Nominal Dibayar (Rp):</label>
-            <input type="number" id="pos-paid-input" value="0" min="0" step="1000">
+            <input type="number" id="pos-paid-input" value="0" min="0" step="1">
             </div>
           </div>
 
