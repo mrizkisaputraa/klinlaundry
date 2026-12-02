@@ -6,8 +6,8 @@
 // Keep the same module URL used by the portal modules so they share one store
 // instance and one realtime event bus.
 import { store, realtimeBus, escapeHtml, showAppError } from './store.js';
-import { CustomerPortal } from './customer.js?v=20261124-customer-website-v3';
-import { CashierPortal } from './cashier.js?v=20261127-receipt-share';
+import { CustomerPortal } from './customer.js?v=20261126-customer-calculator-v1';
+import { CashierPortal } from './cashier.js?v=20261127-receipt-modal-v2';
 import { OwnerPortal } from './owner.js?v=20261125-staff-nav-fix';
 import { LoginPortal } from './login.js?v=20261124-login-cleanup';
 
@@ -379,7 +379,32 @@ class App {
   registerServiceWorker() {
     if (!('serviceWorker' in navigator) || !window.isSecureContext
       || window.location.hostname === 'appassets.androidplatform.net') return;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    if (hadController) {
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        const hasUnsavedForm = Array.from(document.forms).some(form => Array.from(form.elements).some(element => {
+          if (element.disabled || ['button', 'submit', 'reset', 'hidden'].includes(element.type)) return false;
+          if (element.type === 'file') return Boolean(element.files?.length);
+          if (element.type === 'checkbox' || element.type === 'radio') return element.checked !== element.defaultChecked;
+          if (element instanceof HTMLSelectElement) {
+            const selected = Array.from(element.options).map(option => option.selected);
+            const defaults = Array.from(element.options).map(option => option.defaultSelected);
+            if (!element.multiple && !defaults.some(Boolean) && defaults.length) defaults[0] = true;
+            return selected.some((value, index) => value !== defaults[index]);
+          }
+          return 'defaultValue' in element && element.value !== element.defaultValue;
+        }));
+        const hasOpenModal = document.querySelector('.modal-overlay.open');
+        const hasCartItems = document.querySelector('#pos-cart-items .pos-cart-row');
+        if (hasUnsavedForm || hasOpenModal || hasCartItems) {
+          this.showToast('Pembaruan siap', 'Selesaikan pekerjaan ini, lalu muat ulang halaman untuk memakai versi terbaru.', 'info');
+          return;
+        }
+        window.location.reload();
+      }, { once: true });
+    }
     navigator.serviceWorker.register('./sw.js', { scope: './' })
+      .then(registration => registration.update())
       .catch(error => console.warn('KlinLaundry offline shell could not be registered.', error));
   }
 

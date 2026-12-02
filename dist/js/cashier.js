@@ -435,14 +435,13 @@ export class CashierPortal {
     });
 
     if (!this.receiptModalActionsBound) {
-      document.getElementById('btn-receipt-save-pdf')?.addEventListener('click', (event) => {
-        this.openReceiptPrintWindow(event.currentTarget.dataset.orderId, 'a4');
-      });
-      document.getElementById('btn-receipt-print-thermal')?.addEventListener('click', (event) => {
-        this.openReceiptPrintWindow(event.currentTarget.dataset.orderId, 'thermal');
-      });
-      document.getElementById('btn-receipt-share-whatsapp')?.addEventListener('click', (event) => {
-        this.shareReceiptOnWhatsApp(event.currentTarget.dataset.orderId);
+      document.getElementById('thermal-receipt-modal')?.addEventListener('click', (event) => {
+        const button = event.target instanceof Element ? event.target.closest('[data-receipt-action]') : null;
+        if (!button) return;
+        const orderId = button.dataset.orderId;
+        if (button.dataset.receiptAction === 'pdf') this.openReceiptPrintWindow(orderId, 'a4');
+        if (button.dataset.receiptAction === 'thermal') this.openReceiptPrintWindow(orderId, 'thermal');
+        if (button.dataset.receiptAction === 'whatsapp') this.shareReceiptOnWhatsApp(orderId);
       });
       this.receiptModalActionsBound = true;
     }
@@ -714,11 +713,21 @@ export class CashierPortal {
     const modal = document.getElementById('thermal-receipt-modal');
     const container = document.getElementById('thermal-receipt-modal-body');
     if (!modal || !container) return;
-    ['btn-receipt-save-pdf', 'btn-receipt-print-thermal', 'btn-receipt-share-whatsapp'].forEach(id => {
-      const button = document.getElementById(id);
-      if (button) button.dataset.orderId = order.id;
-    });
-
+    const title = document.getElementById('receipt-title');
+    if (title) title.textContent = 'Nota Pesanan';
+    const footer = modal.querySelector('.modal-footer');
+    if (footer) {
+      const printActions = document.documentElement.classList.contains('native-app') ? '' : `
+        <button type="button" class="btn-primary" data-receipt-action="pdf" data-order-id="${escapeHtml(order.id)}">Simpan PDF</button>
+        <button type="button" class="btn-secondary" data-receipt-action="thermal" data-order-id="${escapeHtml(order.id)}">Cetak Thermal (58mm)</button>
+      `;
+      footer.classList.add('receipt-modal-footer');
+      footer.innerHTML = `
+        <button type="button" class="btn-secondary" data-close-modal="true">Tutup</button>
+        <button type="button" class="btn-success" data-receipt-action="whatsapp" data-order-id="${escapeHtml(order.id)}">Kirim WhatsApp</button>
+        ${printActions}
+      `;
+    }
     container.innerHTML = `
       <div class="thermal-receipt">
         <div class="center bold" style="font-size: 13px;">KLINLAUNDRY EXPRESS POS</div>
@@ -877,7 +886,11 @@ export class CashierPortal {
     if (recipient.startsWith('0')) recipient = `62${recipient.slice(1)}`;
     else if (recipient.startsWith('8')) recipient = `62${recipient}`;
     const url = recipient ? `https://wa.me/${recipient}?text=${message}` : `https://wa.me/?text=${message}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    if (document.documentElement.classList.contains('native-app')) {
+      window.location.assign(url);
+    } else {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
   }
 
   openRollbackModal(orderId) {

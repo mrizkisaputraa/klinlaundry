@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:web": "node scripts/build-web.mjs",
     "test": "node --test"
   },
   "engines": {

@@ -63,6 +63,8 @@ KlinLaundry menyediakan aplikasi web dan APK Android yang menampilkan website ya
 
 4. Buka `http://localhost:3000`.
 
+Untuk menyiapkan salinan situs statis terbaru di folder `dist/`, jalankan `npm.cmd run build:web` pada Windows atau `npm run build:web` pada macOS/Linux. Perintah ini menyalin halaman, aset, service worker, dan konfigurasi Supabase terbaru dari sumber utama.
+
 Pelanggan web dapat masuk dengan Google atau email/kata sandi. Pelanggan baru dapat mendaftar dari halaman login; jika konfirmasi email aktif, konfirmasikan tautan yang dikirim sebelum masuk. Halaman login juga dapat mengirim tautan pemulihan kata sandi yang membuka `reset-password.html`. Kasir dan pemilik masuk menggunakan email/password Supabase. Aplikasi web menyesuaikan tata letak untuk desktop dan ponsel; tombol pratinjau bingkai ponsel hanya tersedia di layar besar. APK Android memakai website yang sama dan mendukung alur masuk yang sama dengan versi web. Data web disegarkan berkala setiap 30 detik; indikator koneksi menampilkan status dan waktu sinkron terakhir. Service worker menyimpan file antarmuka agar aplikasi dapat dibuka offline, sedangkan data Supabase dan transaksi tetap memerlukan internet. RPC transaksi kasir memakai ID permintaan untuk mencegah nota ganda saat pengiriman diulang; terapkan migrasi terbaru sebelum memakai build aplikasi ini. Pelacakan tanpa login memerlukan Edge Function yang dideploy di langkah sebelumnya. Pembayaran berikutnya dicatat melalui RPC dengan validasi sisa tagihan di database.
 
 ## Jalankan Android

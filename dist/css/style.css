@@ -781,21 +781,45 @@ body {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 18px;
+  padding: clamp(16px, 2vw, 22px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 17px;
 }
 
-.calc-row {
+.calc-widget-header h4 {
+  margin: 0;
+  color: var(--primary);
+  font-size: calc(1rem * var(--font-scale));
+  font-weight: 800;
+}
+
+.calc-widget-header p {
+  max-width: 760px;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: calc(0.8rem * var(--font-scale));
+  line-height: 1.55;
+}
+
+.calc-field {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
 }
 
-.calc-row select, .calc-row input {
-  padding: 8px 12px;
+.calc-field > label {
+  color: var(--text-main);
+  font-size: calc(0.82rem * var(--font-scale));
+  font-weight: 750;
+}
+
+.calc-field select,
+.calc-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg-input);
@@ -804,20 +828,144 @@ body {
   font-size: calc(0.88rem * var(--font-scale));
 }
 
-.calc-total-box {
-  background: var(--bg-card-subtle);
-  border-radius: var(--radius-sm);
-  padding: 12px 16px;
+.calc-field select:focus-visible,
+.calc-field input:focus-visible,
+.calc-express-choice input:focus-visible {
+  outline: 3px solid var(--primary-light);
+  outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent);
+  outline-offset: 2px;
+}
+
+.calc-fields-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.8fr) minmax(260px, 1.2fr);
+  align-items: stretch;
+  gap: 14px;
+}
+
+.calc-quantity-field input { max-width: 220px; }
+.calc-qty-unit { color: var(--primary); }
+
+.calc-field-help {
+  color: var(--text-muted);
+  font-size: calc(0.73rem * var(--font-scale));
+  line-height: 1.45;
+}
+
+.calc-express-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-subtle);
+}
+
+.calc-express-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.calc-express-choice input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+  flex: 0 0 auto;
+}
+
+.calc-express-copy,
+.calc-total-copy,
+.calc-breakdown-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.calc-express-copy strong,
+.calc-breakdown-row strong,
+.calc-total-copy strong {
+  color: var(--text-main);
+  font-size: calc(0.83rem * var(--font-scale));
+}
+
+.calc-express-copy small,
+.calc-breakdown-row small,
+.calc-total-copy small {
+  color: var(--text-muted);
+  font-size: calc(0.72rem * var(--font-scale));
+  line-height: 1.45;
+}
+
+.calc-express-rate {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border-radius: 999px;
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: calc(0.74rem * var(--font-scale));
+  font-weight: 800;
+  text-align: center;
+}
+
+.calc-express-card.is-unavailable {
+  opacity: 0.72;
+}
+
+.calc-express-card.is-unavailable .calc-express-choice { cursor: not-allowed; }
+
+.calc-breakdown {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.calc-breakdown-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.calc-breakdown-row > strong {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+.calc-total-box {
+  background: var(--bg-card-subtle);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   border: 1px dashed var(--border);
 }
+
+.calc-total-copy { gap: 5px; }
 
 .calc-total-val {
   font-size: calc(1.2rem * var(--font-scale));
   font-weight: 800;
   color: var(--primary);
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .calc-fields-grid { grid-template-columns: minmax(0, 1fr); }
+  .calc-quantity-field input { max-width: none; }
+  .calc-total-box { align-items: flex-start; flex-direction: column; }
+  .calc-total-val { align-self: flex-end; }
 }
 
 /* =====================================================================
