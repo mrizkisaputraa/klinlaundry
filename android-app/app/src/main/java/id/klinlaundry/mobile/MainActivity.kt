@@ -30,12 +30,12 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility =
             View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        window.statusBarColor = Color.rgb(241, 245, 249)
-        window.navigationBarColor = Color.rgb(241, 245, 249)
+        window.statusBarColor = Color.rgb(245, 249, 247)
+        window.navigationBarColor = Color.rgb(245, 249, 247)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         webView = WebView(this)
-        webView.setBackgroundColor(Color.rgb(241, 245, 249))
+        webView.setBackgroundColor(Color.rgb(245, 249, 247))
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true

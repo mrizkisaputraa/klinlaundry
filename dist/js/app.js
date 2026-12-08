@@ -149,12 +149,11 @@ class App {
   }
 
   setupClientLayout() {
-    // The Android app serves its bundled site from this private WebView host.
-    // Chrome and other browsers continue to use the regular website layout.
+    // The Android app serves the same responsive website through its WebView.
     this.isNativeApp = location.protocol === 'https:'
       && location.hostname === 'appassets.androidplatform.net';
     document.documentElement.classList.toggle('native-app', this.isNativeApp);
-    document.documentElement.classList.toggle('public-website', !this.isNativeApp);
+    document.documentElement.classList.add('public-website');
 
     const container = document.getElementById('main-app-container');
     const frameButton = document.getElementById('btn-toggle-frame');
@@ -217,7 +216,7 @@ class App {
     }
     const renderRole = () => {
       this.activeRole = role;
-      document.documentElement.classList.toggle('public-website', !this.isNativeApp && ['login', 'customer', 'cashier', 'owner'].includes(role));
+      document.documentElement.classList.toggle('public-website', ['login', 'customer', 'cashier', 'owner'].includes(role));
       this.loginPortal.isActive = role === 'login';
       this.customerPortal.isActive = role === 'customer';
       this.cashierPortal.isActive = role === 'cashier';
