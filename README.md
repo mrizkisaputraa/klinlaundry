@@ -1,10 +1,16 @@
 ﻿# KlinLaundry
 
-KlinLaundry menyediakan aplikasi web dan APK Android yang menampilkan website yang sama. Gradle menyalin sumber web terbaru ke APK setiap kali dibangun, sehingga keduanya memakai tampilan, alur, Supabase Auth, dan database yang sama.
+KlinLaundry menyediakan aplikasi web dan APK Android yang berbagi alur, Supabase Auth, dan database. APK memakai tata letak ponsel khusus, sementara Gradle menyalin sumber antarmuka terbaru dari project web saat APK dibangun.
 
 ## Siapkan Supabase
 
 1. Pelanggan web dapat masuk dengan Google atau email dan kata sandi. Untuk Google, aktifkan provider Google di Supabase Authentication → Sign In / Providers, isi OAuth Client ID/Secret dari Google Cloud, lalu tambahkan alamat aplikasi (localhost saat pengembangan dan domain produksi saat rilis) ke URL Configuration. Tambahkan halaman `reset-password.html` pada tiap origin yang dipakai agar tautan pemulihan dapat kembali ke aplikasi. Untuk pendaftaran email, pastikan pendaftaran pengguna diaktifkan pada pengaturan Auth Supabase. Agar email konfirmasi dan pemulihan dapat terkirim ke pelanggan, aktifkan SMTP khusus di Authentication → SMTP Settings; layanan email bawaan Supabase hanya untuk pengujian terbatas.
+
+## Sinkronisasi Realtime
+
+Aplikasi web dan Android mendengarkan perubahan `profiles`, `customers`, `services`, `orders`, `order_items`, `payments`, `order_status_history`, `notifications`, dan `business_settings` melalui Supabase Realtime. Ketika socket Realtime tidak tersedia, penyegaran berkala tetap berjalan sebagai cadangan.
+
+Untuk mengaktifkan tabel-tabel tersebut pada proyek Supabase, buka **SQL Editor → New query**, salin seluruh isi `supabase/migrations/20261209000000_realtime_workspace.sql`, tempel, lalu tekan **Run**. Migrasi ini aman dijalankan ulang dan menambahkan tabel yang belum ada ke publication `supabase_realtime`.
    Untuk konfirmasi pelanggan di dalam aplikasi, buka Authentication → Email Templates → Confirm signup dan sertakan kode `{{ .Token }}` dalam isi email. Pelanggan memasukkan kode tersebut pada layar verifikasi KlinLaundry. Tautan `{{ .ConfirmationURL }}` boleh tetap disertakan sebagai pilihan cadangan. Template contoh:
 
    ```html
@@ -43,11 +49,23 @@ KlinLaundry menyediakan aplikasi web dan APK Android yang menampilkan website ya
 4. Pasang Supabase CLI, link folder proyek ke project Supabase, lalu deploy endpoint pelacakan tamu:
 
    ```bash
-   supabase link --project-ref pyrmohjcmvaujoyhelrl
+   supabase link --project-ref blabgyxjarkoxxaekpqi
    supabase functions deploy track-order
+   supabase functions deploy laundry-ai
    ```
 
    Endpoint ini memakai `SUPABASE_SERVICE_ROLE_KEY` hanya di lingkungan Edge Function. Jangan masukkan secret/service-role key ke Android, JavaScript web, atau berkas yang disajikan ke browser.
+
+## Asisten AI pemilik
+
+Dashboard pemilik menyediakan asisten AI untuk pertanyaan operasional laundry. Fitur ini memakai Supabase Edge Function `laundry-ai` sebagai server perantara ke OpenAI Responses API. Kunci OpenAI hanya disimpan di Supabase Edge Function Secrets; jangan menaruhnya di JavaScript, Android, atau `js/supabase-config.js`.
+
+1. Buat API key OpenAI untuk project API yang akan dipakai.
+2. Di Supabase Dashboard, buka **Edge Functions → Secrets**, lalu tambahkan `OPENAI_API_KEY`. Opsional, tambahkan `OPENAI_MODEL`; nilai bawaan saat ini `gpt-6-luna`.
+3. Dari folder utama proyek, deploy fungsi dengan `supabase functions deploy laundry-ai`.
+4. Masuk sebagai pemilik, buka **Ringkasan Usaha**, lalu gunakan kartu **Asisten AI** di bawah prediksi pesanan.
+
+Asisten memeriksa sesi dan role `admin` di server. Aplikasi hanya membaca angka agregat dashboard, bukan detail pelanggan. Angka ringkasan dan pertanyaan pemilik dikirim ke OpenAI, jadi jangan masukkan nama, nomor HP, alamat, atau catatan pelanggan dalam pertanyaan. Penggunaan OpenAI API dapat menimbulkan biaya sesuai model dan pemakaian akun API.
 
 ## Jalankan web
 
@@ -65,7 +83,7 @@ KlinLaundry menyediakan aplikasi web dan APK Android yang menampilkan website ya
 
 Untuk menyiapkan salinan situs statis terbaru di folder `dist/`, jalankan `npm.cmd run build:web` pada Windows atau `npm run build:web` pada macOS/Linux. Perintah ini menyalin halaman, aset, service worker, dan konfigurasi Supabase terbaru dari sumber utama.
 
-Pelanggan web dapat masuk dengan Google atau email/kata sandi. Pelanggan baru dapat mendaftar dari halaman login; jika konfirmasi email aktif, konfirmasikan tautan yang dikirim sebelum masuk. Halaman login juga dapat mengirim tautan pemulihan kata sandi yang membuka `reset-password.html`. Kasir dan pemilik masuk menggunakan email/password Supabase. Aplikasi web menyesuaikan tata letak untuk desktop dan ponsel; tombol pratinjau bingkai ponsel hanya tersedia di layar besar. APK Android memakai website yang sama dan mendukung alur masuk yang sama dengan versi web. Data web disegarkan berkala setiap 30 detik; indikator koneksi menampilkan status dan waktu sinkron terakhir. Service worker menyimpan file antarmuka agar aplikasi dapat dibuka offline, sedangkan data Supabase dan transaksi tetap memerlukan internet. RPC transaksi kasir memakai ID permintaan untuk mencegah nota ganda saat pengiriman diulang; terapkan migrasi terbaru sebelum memakai build aplikasi ini. Pelacakan tanpa login memerlukan Edge Function yang dideploy di langkah sebelumnya. Pembayaran berikutnya dicatat melalui RPC dengan validasi sisa tagihan di database.
+Pelanggan web dapat masuk dengan Google atau email/kata sandi. Pelanggan baru dapat mendaftar dari halaman login; jika konfirmasi email aktif, konfirmasikan tautan yang dikirim sebelum masuk. Halaman login juga dapat mengirim tautan pemulihan kata sandi yang membuka `reset-password.html`. Kasir dan pemilik masuk menggunakan email/password Supabase. Aplikasi web menyesuaikan tata letak untuk desktop dan ponsel; tombol pratinjau bingkai ponsel hanya tersedia di layar besar. APK Android memakai website yang sama dan mendukung alur masuk yang sama dengan versi web. Perubahan database diterima melalui Supabase Realtime; penyegaran berkala menjadi cadangan saat socket terputus. Indikator koneksi menunjukkan status dan waktu pembaruan terakhir. Service worker menyimpan file antarmuka agar aplikasi dapat dibuka offline, sedangkan data Supabase dan transaksi tetap memerlukan internet. RPC transaksi kasir memakai ID permintaan untuk mencegah nota ganda saat pengiriman diulang; terapkan migrasi terbaru sebelum memakai build aplikasi ini. Pelacakan tanpa login memerlukan Edge Function yang dideploy di langkah sebelumnya. Pembayaran berikutnya dicatat melalui RPC dengan validasi sisa tagihan di database.
 
 ## Jalankan Android
 

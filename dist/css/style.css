@@ -3124,7 +3124,10 @@ body {
 
 #connection-status-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .connection-sync-time { color: var(--text-muted); font-size: 0.68rem; font-weight: 600; white-space: nowrap; }
-#connection-status[data-state="online"] .realtime-dot { background: var(--success); box-shadow: 0 0 8px var(--success); }
+#connection-status[data-state="online"] .realtime-dot,
+#connection-status[data-state="realtime"] .realtime-dot { background: var(--success); box-shadow: 0 0 8px var(--success); }
+#connection-status[data-state="fallback"] { color: #92400e; background: var(--warning-light); border-color: color-mix(in srgb, var(--warning) 30%, var(--border)); }
+#connection-status[data-state="fallback"] .realtime-dot { background: var(--warning); box-shadow: none; }
 #connection-status[data-state="syncing"] .realtime-dot { background: var(--primary); box-shadow: 0 0 8px var(--primary); animation: pulse-ring 1.2s infinite; }
 #connection-status[data-state="offline"],
 #connection-status[data-state="error"] { color: var(--danger); background: var(--danger-light); border-color: color-mix(in srgb, var(--danger) 30%, var(--border)); }
@@ -3281,6 +3284,8 @@ body {
 
 .owner-dashboard-content > .stats-cards-grid,
 .owner-dashboard-content > .active-order-card { grid-column: 1 / -1; }
+.owner-dashboard-content > .ml-forecast-card { grid-column: 1 / -1; }
+.owner-dashboard-content > .owner-ai-card { grid-column: 1 / -1; }
 .owner-dashboard-content > .chart-container-card { grid-column: 1; min-width: 0; }
 .owner-dashboard-content > .cash-recap-box { grid-column: 2; align-self: stretch; }
 
@@ -4483,6 +4488,22 @@ html.public-website #portal-content-slot > p {
   box-shadow: 0 8px 20px rgba(31, 67, 58, 0.045);
 }
 .web-owner-wrapper .owner-dashboard-content .stat-card-title { color: #617875; }
+.web-owner-wrapper .owner-dashboard-content > .ml-forecast-card {
+  border-color: #dce8e4;
+  background: #fff;
+  color: #193b3a;
+  box-shadow: 0 8px 24px rgba(31, 67, 58, 0.055);
+}
+.web-owner-wrapper .owner-dashboard-content > .owner-ai-card {
+  border-color: #dce8e4;
+  background: #fff;
+  color: #193b3a;
+  box-shadow: 0 8px 24px rgba(31, 67, 58, 0.055);
+}
+.web-owner-wrapper .ml-forecast-heading p,
+.web-owner-wrapper .ml-forecast-footnote,
+.web-owner-wrapper .ml-forecast-empty span,
+.web-owner-wrapper .ml-forecast-empty small { color: #617875; }
 .web-owner-wrapper .owner-service-catalog { scroll-margin-top: 96px; }
 .web-owner-wrapper #owner-dashboard,
 .web-owner-wrapper #owner-staff,
@@ -4660,6 +4681,90 @@ html.public-website #portal-content-slot > p {
 .owner-view-tab.active { background: var(--primary-light); color: var(--primary); }
 
 .owner-sectioned > .owner-dashboard-content { min-width: 0; }
+
+.owner-ai-card {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface, #fff);
+  box-shadow: var(--shadow-sm);
+}
+.owner-ai-heading { margin-bottom: 16px; }
+.owner-ai-eyebrow { display: block; margin-bottom: 5px; color: var(--primary); font-size: 0.65rem; font-weight: 800; letter-spacing: 0.1em; }
+.owner-ai-heading h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.owner-ai-heading p { margin: 4px 0 0; color: var(--text-muted); font-size: 0.78rem; }
+.owner-ai-form { display: grid; gap: 8px; }
+.owner-ai-form > label { font-size: 0.78rem; font-weight: 750; }
+.owner-ai-form textarea { min-height: 92px; resize: vertical; }
+.owner-ai-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.owner-ai-form-footer small { max-width: 680px; color: var(--text-muted); font-size: 0.7rem; line-height: 1.5; }
+.owner-ai-form-footer button { flex: 0 0 auto; }
+.owner-ai-status { margin: 14px 0 0; color: var(--text-muted); font-size: 0.8rem; }
+.owner-ai-answer,
+.owner-ai-error { margin-top: 14px; padding: 14px 16px; border-radius: 14px; }
+.owner-ai-answer { background: color-mix(in srgb, var(--primary) 6%, white); }
+.owner-ai-answer strong { font-size: 0.85rem; }
+.owner-ai-answer p { margin: 6px 0 0; color: var(--text-main); font-size: 0.82rem; line-height: 1.65; white-space: pre-wrap; }
+.owner-ai-error { background: #fff1f2; color: #9f1239; font-size: 0.8rem; line-height: 1.5; }
+@media (max-width: 640px) {
+  .owner-ai-form-footer { align-items: stretch; flex-direction: column; }
+  .owner-ai-form-footer button { width: 100%; }
+}
+
+.ml-forecast-card {
+  min-width: 0;
+  padding: clamp(16px, 2vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface, #fff);
+  box-shadow: var(--shadow-sm);
+}
+.ml-forecast-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.ml-forecast-eyebrow {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--primary);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.ml-forecast-heading h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+.ml-forecast-heading p { margin: 4px 0 0; color: var(--text-muted); font-size: 0.78rem; }
+.ml-forecast-total {
+  flex: 0 0 auto;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--primary) 8%, white);
+  text-align: right;
+}
+.ml-forecast-total span,
+.ml-forecast-total strong { display: block; }
+.ml-forecast-total span { color: var(--text-muted); font-size: 0.7rem; }
+.ml-forecast-total strong { margin-top: 2px; color: var(--primary); font-size: 1.05rem; }
+.ml-forecast-list { display: grid; gap: 9px; }
+.ml-forecast-row { display: grid; grid-template-columns: minmax(78px, 105px) minmax(50px, 1fr) 36px; align-items: center; gap: 12px; }
+.ml-forecast-day { color: var(--text-muted); font-size: 0.78rem; font-weight: 650; }
+.ml-forecast-track { height: 10px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, var(--border) 65%, white); }
+.ml-forecast-track > span { display: block; height: 100%; min-width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--primary), var(--brand-teal, #14b8a6)); transition: width 180ms ease; }
+.ml-forecast-count { color: var(--text-main); font-size: 0.85rem; text-align: right; }
+.ml-forecast-footnote { margin-top: 15px; color: var(--text-muted); font-size: 0.7rem; line-height: 1.5; }
+.ml-forecast-empty { display: grid; gap: 6px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--primary) 6%, white); }
+.ml-forecast-empty strong { font-size: 0.85rem; }
+.ml-forecast-empty span,
+.ml-forecast-empty small { color: var(--text-muted); font-size: 0.76rem; line-height: 1.5; }
+@media (max-width: 560px) {
+  .ml-forecast-heading { flex-direction: column; }
+  .ml-forecast-total { text-align: left; }
+  .ml-forecast-row { grid-template-columns: 74px minmax(40px, 1fr) 30px; gap: 8px; }
+  .ml-forecast-day { font-size: 0.72rem; }
+}
 .owner-sectioned .owner-audit-trail { grid-column: 1 / -1; }
 .owner-sectioned #owner-services { grid-column: 1 / -1; }
 
@@ -4724,5 +4829,468 @@ html.public-website #portal-content-slot > p {
   .web-customer-wrapper .quick-guest-track-bar button { flex-basis: 100%; }
   .web-customer-wrapper .customer-empty-order-card { padding: 20px; }
   .web-customer-wrapper .customer-home-services { padding: 16px; }
+}
+
+/* Compact native Android shell; browser pages keep the public website layout. */
+html.native-app {
+  color-scheme: light;
+  --primary: #0b8f80;
+  --primary-hover: #08786d;
+  --primary-light: #e5f5f0;
+  --primary-gradient: linear-gradient(135deg, #087f72 0%, #10a890 100%);
+  --brand-teal: #10a890;
+  --bg-app: #f3f8f6;
+  --bg-card: #ffffff;
+  --bg-card-subtle: #f7fbf9;
+  --bg-input: #ffffff;
+  --border: #dce9e4;
+  --border-focus: #48a99b;
+  --text-main: #183b37;
+  --text-muted: #67807a;
+  --text-subtle: #8da19b;
+  --shadow-sm: 0 4px 14px rgba(28, 66, 57, 0.055);
+  --shadow-md: 0 12px 30px rgba(28, 66, 57, 0.09);
+  --shadow-lg: 0 18px 42px rgba(28, 66, 57, 0.12);
+}
+
+html.native-app[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #49c3ad;
+  --primary-hover: #64d4bf;
+  --primary-light: rgba(73, 195, 173, 0.16);
+  --primary-gradient: linear-gradient(135deg, #126e63 0%, #168c7b 100%);
+  --brand-teal: #49c3ad;
+  --bg-app: #101a19;
+  --bg-card: #172321;
+  --bg-card-subtle: #1d2c29;
+  --bg-input: #172321;
+  --border: #2a403b;
+  --border-focus: #49c3ad;
+  --text-main: #edf7f4;
+  --text-muted: #a5bbb4;
+  --text-subtle: #819a92;
+  --text-inverse: #ffffff;
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.18);
+  --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.24);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.3);
+}
+
+html.native-app,
+html.native-app body {
+  min-height: 100%;
+  background: var(--bg-app);
+}
+
+html.native-app body {
+  min-height: 100dvh;
+  background-image: radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 34%);
+  overscroll-behavior-y: contain;
+}
+
+html.native-app .top-control-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 76%, transparent);
+  background: color-mix(in srgb, var(--bg-card) 94%, transparent);
+  box-shadow: 0 5px 20px rgba(23, 58, 51, 0.045);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+html.native-app .brand-badge { grid-column: 1; grid-row: 1; gap: 11px; }
+html.native-app .brand-badge img {
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 5px 14px rgba(8, 127, 114, 0.12);
+}
+html.native-app .brand-info h1 { color: var(--text-main); font-size: 1rem; letter-spacing: -0.035em; }
+html.native-app .brand-info p { display: none; }
+html.native-app .role-switcher-container { display: none; }
+html.native-app .top-actions { grid-column: 2; grid-row: 1; gap: 7px; }
+html.native-app .top-actions .icon-btn {
+  width: 40px;
+  height: 40px;
+  border-color: transparent;
+  border-radius: 14px;
+  background: var(--bg-card-subtle);
+  color: var(--text-muted);
+}
+html.native-app .top-actions .icon-btn:active { transform: scale(0.94); background: var(--primary-light); color: var(--primary); }
+html.native-app #user-session-slot { grid-column: 1; grid-row: 2; min-width: 0; }
+html.native-app .user-session-badge {
+  width: auto;
+  min-height: 38px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-card-subtle);
+}
+html.native-app .user-session-avatar { width: 30px; height: 30px; border-radius: 50%; }
+html.native-app .user-session-name { max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.native-app .btn-logout { min-height: 30px; padding: 4px 9px; border-radius: 999px; font-size: 0.7rem; }
+html.native-app #connection-status {
+  display: inline-flex;
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  max-width: 148px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+}
+html.native-app #connection-sync-time { display: none; }
+
+html.native-app .app-container.mode-full-width {
+  width: 100%;
+  max-width: none;
+  min-height: calc(100dvh - 72px);
+  margin: 0;
+  padding: 0;
+}
+html.native-app .mobile-frame-shell,
+html.native-app .app-container.mode-full-width .mobile-frame-shell {
+  width: 100%;
+  max-width: none;
+  min-height: calc(100dvh - 72px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+html.native-app #portal-content-slot { min-height: 0; }
+
+html.native-app .login-wrapper {
+  min-height: calc(100dvh - 72px);
+  padding: 22px 16px 34px;
+  background: transparent;
+}
+html.native-app .login-card-customer {
+  width: min(100%, 460px);
+  padding: 24px 20px;
+  gap: 18px;
+  border: 1px solid var(--border);
+  border-radius: 25px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-md);
+}
+html.native-app .login-card-customer .login-header { display: none; }
+html.native-app .login-card-customer .customer-auth-heading h2 { color: var(--text-main); font-size: 1.35rem; letter-spacing: -0.035em; }
+html.native-app .login-card-customer .customer-auth-heading p { color: var(--text-muted); line-height: 1.6; }
+html.native-app .login-card-customer .login-tab-switcher { padding: 4px; border-radius: 16px; background: var(--bg-app); }
+html.native-app .login-card-customer .login-tab-btn { min-height: 46px; border-radius: 13px; }
+html.native-app .login-card-customer input,
+html.native-app .login-card-customer select {
+  min-height: 50px;
+  border-radius: 14px;
+  background: var(--bg-input);
+}
+html.native-app .login-card-customer button[type="submit"],
+html.native-app .login-card-customer .customer-google-login { min-height: 50px; border-radius: 15px; }
+
+html.native-app .customer-wrapper,
+html.native-app .cashier-wrapper,
+html.native-app .owner-wrapper {
+  min-height: 0;
+  background: transparent;
+}
+html.native-app .customer-wrapper > .main-viewport {
+  padding: 12px 14px calc(94px + env(safe-area-inset-bottom));
+  gap: 14px;
+}
+html.native-app .persona-ribbon {
+  padding: 9px 14px;
+  border: 0;
+  background: transparent;
+}
+html.native-app .main-viewport .customer-hero-card {
+  min-height: 174px;
+  padding: 22px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 24px;
+  box-shadow: 0 14px 32px rgba(8, 127, 114, 0.16);
+}
+html.native-app .main-viewport .customer-hero-card .hero-greeting h2 { font-size: 1.38rem; }
+html.native-app .quick-guest-track-bar { border-radius: 16px; box-shadow: 0 5px 16px rgba(15, 48, 42, 0.08); }
+html.native-app .customer-empty-order-card,
+html.native-app .active-order-card,
+html.native-app .customer-home-services,
+html.native-app .chart-container-card,
+html.native-app .cash-recap-box,
+html.native-app .cashier-order-card,
+html.native-app .owner-view-tabs,
+html.native-app .owner-dashboard-content > section {
+  border-color: var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-sm);
+}
+html.native-app .customer-home-services { padding: 17px; }
+html.native-app .mobile-bottom-nav {
+  position: fixed;
+  right: 10px;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  left: 10px;
+  z-index: 150;
+  gap: 3px;
+  padding: 8px 5px;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  border-radius: 21px;
+  background: color-mix(in srgb, var(--bg-card) 94%, transparent);
+  box-shadow: 0 10px 30px rgba(19, 51, 44, 0.16);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+html.native-app .nav-tab-btn {
+  min-height: 52px;
+  gap: 4px;
+  padding: 5px 3px;
+  border-radius: 15px;
+  color: var(--text-muted);
+}
+html.native-app .nav-tab-btn.active { background: var(--primary-light); color: var(--primary); }
+html.native-app .nav-tab-btn.active svg { transform: none; stroke: var(--primary); }
+html.native-app .toast-container { right: 12px; bottom: calc(78px + env(safe-area-inset-bottom)); left: 12px; }
+html.native-app .modal-content { border-radius: 24px 24px 0 0; }
+
+@media (max-width: 640px) {
+  html.native-app .top-control-bar { gap: 7px 10px; padding: 9px 14px; }
+  html.native-app .brand-badge img { width: 40px; height: 40px; }
+  html.native-app .app-container.mode-full-width,
+  html.native-app .mobile-frame-shell { min-height: calc(100dvh - 68px); }
+  html.native-app .login-wrapper { min-height: calc(100dvh - 68px); padding: 18px 14px 28px; }
+  html.native-app .login-card-customer { padding: 22px 17px; border-radius: 23px; }
+  html.native-app .cashier-wrapper,
+  html.native-app .owner-wrapper { padding: 14px; }
+  html.native-app .cashier-view-tabs,
+  html.native-app .owner-view-tabs { border-radius: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.native-app *, html.native-app *::before, html.native-app *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Android polish pass: consistent controls, staff tabs, and readable cards. */
+html.native-app :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--primary) 42%, transparent);
+  outline-offset: 2px;
+}
+
+html.native-app :is(.btn-primary, .btn-success, .btn-danger) {
+  min-height: 48px;
+  border: 0;
+  border-radius: 15px;
+  font-weight: 800;
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+}
+html.native-app .btn-primary { background: var(--primary-gradient); box-shadow: 0 7px 17px color-mix(in srgb, var(--primary) 17%, transparent); }
+html.native-app .btn-success { box-shadow: 0 7px 17px color-mix(in srgb, var(--success) 17%, transparent); }
+html.native-app .btn-danger { box-shadow: 0 7px 17px color-mix(in srgb, var(--danger) 17%, transparent); }
+html.native-app :is(.btn-secondary, .btn-outline) {
+  min-height: 46px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-weight: 750;
+}
+html.native-app :is(.btn-primary, .btn-secondary, .btn-outline, .btn-success, .btn-danger):active:not(:disabled) {
+  transform: scale(0.975);
+  filter: brightness(0.98);
+}
+html.native-app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+  min-height: 48px;
+  padding-inline: 13px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-input);
+  color: var(--text-main);
+  font: inherit;
+  font-size: 16px;
+}
+html.native-app textarea { min-height: 104px; padding-block: 12px; }
+html.native-app input::placeholder,
+html.native-app textarea::placeholder { color: var(--text-subtle); opacity: 1; }
+html.native-app :is(input, select, textarea):focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 13%, transparent);
+}
+html.native-app .form-group > label,
+html.native-app label { color: var(--text-main); }
+
+html.native-app .cashier-dashboard-header {
+  align-items: flex-start;
+  gap: 14px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--primary-gradient);
+  color: #fff;
+  box-shadow: 0 13px 28px rgba(8, 127, 114, 0.18);
+}
+html.native-app .cashier-dashboard-header :is(h1, h2, h3, p, .header-kicker) { color: #fff !important; }
+html.native-app .cashier-dashboard-header p { opacity: 0.9; }
+html.native-app .cashier-dashboard-header > div:last-child { gap: 8px; }
+html.native-app .cashier-dashboard-header > div:last-child > button {
+  min-height: 42px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  backdrop-filter: blur(10px);
+}
+html.native-app .owner-view-tabs,
+html.native-app .cashier-view-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+html.native-app :is(.owner-view-tabs, .cashier-view-tabs)::-webkit-scrollbar { display: none; }
+html.native-app .owner-view-tabs { background: var(--bg-card); box-shadow: var(--shadow-sm); }
+html.native-app .owner-view-tab,
+html.native-app .cashier-view-tab {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: 12px;
+  font-size: 0.78rem;
+}
+html.native-app .owner-view-tab.active,
+html.native-app .cashier-view-tab.active { background: var(--primary-light); color: var(--primary); }
+
+html.native-app .stat-card {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: linear-gradient(155deg, var(--bg-card), var(--bg-card-subtle));
+  box-shadow: var(--shadow-sm);
+}
+html.native-app .stat-card-title { color: var(--text-muted); line-height: 1.45; }
+html.native-app .stat-card-val { color: var(--text-main); letter-spacing: -0.035em; }
+html.native-app .cashier-order-card,
+html.native-app .service-card,
+html.native-app .staff-access-requests-card,
+html.native-app .owner-business-settings-card {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+html.native-app .order-list-container { gap: 11px; }
+html.native-app .cashier-order-card { padding: 15px; }
+html.native-app .cashier-action-group button { min-height: 42px; border-radius: 12px; }
+html.native-app .customer-home-services .service-card { border-radius: 16px; background: var(--bg-card-subtle); }
+html.native-app .owner-wrapper table { display: block; overflow-x: auto; white-space: nowrap; }
+html.native-app .owner-wrapper table th,
+html.native-app .owner-wrapper table td { padding: 11px 12px; }
+html.native-app .modal-overlay { padding: 0; }
+html.native-app .modal-content { border: 1px solid var(--border); background: var(--bg-card); }
+html.native-app[data-native-role="customer"] .toast-container {
+  bottom: calc(82px + env(safe-area-inset-bottom));
+}
+html.native-app:not([data-native-role="customer"]) .toast-container {
+  bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 380px) {
+  html.native-app .top-control-bar { padding-inline: 11px; }
+  html.native-app .brand-badge { gap: 8px; }
+  html.native-app .brand-badge img { width: 37px; height: 37px; }
+  html.native-app .top-actions .icon-btn { width: 36px; height: 36px; }
+  html.native-app #connection-status { max-width: 124px; font-size: 0.6rem; }
+  html.native-app .customer-wrapper > .main-viewport { padding-inline: 11px; }
+  html.native-app .nav-tab-btn { font-size: 0.58rem; }
+  html.native-app .owner-view-tab,
+  html.native-app .cashier-view-tab { padding-inline: 11px; }
+}
+
+/* Both Android login tabs share one card; only their authentication fields differ. */
+html.native-app .login-wrapper,
+html.native-app .login-wrapper-customer {
+  width: 100%;
+  min-height: calc(100dvh - 68px);
+  align-items: center;
+  justify-content: flex-start;
+  padding: 20px 14px 30px;
+  overflow: visible;
+  background: transparent;
+}
+html.native-app .login-card,
+html.native-app .login-card-customer {
+  position: relative;
+  inset: auto;
+  bottom: auto;
+  width: min(100%, 460px);
+  max-width: 460px;
+  padding: 22px 18px;
+  gap: 17px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-md);
+}
+html.native-app .login-card .login-header { display: none; }
+html.native-app .login-card .login-tab-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-app);
+}
+html.native-app .login-card .login-tab-btn {
+  min-width: 0;
+  min-height: 46px;
+  justify-content: center;
+  padding: 7px 8px;
+  border-radius: 12px;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+html.native-app .login-card .login-tab-btn.active {
+  background: var(--bg-card);
+  color: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+html.native-app .login-card .login-body,
+html.native-app .login-card .login-form-inner,
+html.native-app .login-card .customer-password-form,
+html.native-app .login-card .staff-password-form {
+  width: 100%;
+  min-width: 0;
+}
+html.native-app .login-card .login-form-inner { gap: 14px; }
+html.native-app .login-card .customer-auth-heading h3 { font-size: 1.22rem; line-height: 1.3; }
+html.native-app .login-card .customer-auth-heading p { font-size: 0.82rem; }
+html.native-app .login-card :is(.customer-password-form, .staff-password-form) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+html.native-app .login-card .form-group { width: 100%; gap: 6px; }
+html.native-app .login-card :is(input, select) { width: 100%; min-height: 50px; border-radius: 14px; }
+html.native-app .login-card :is(.btn-primary, .btn-google-login) {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 15px;
+}
+html.native-app .login-card .customer-login-divider { margin: 2px 0; }
+html.native-app .login-card .customer-mode-toggle { min-height: 42px; font-weight: 750; }
+
+@media (max-width: 380px) {
+  html.native-app .login-card,
+  html.native-app .login-card-customer { padding: 19px 15px; border-radius: 22px; }
+  html.native-app .login-card .login-tab-btn { padding-inline: 5px; font-size: 0.7rem; }
 }
 

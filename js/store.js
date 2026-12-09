@@ -1,4 +1,4 @@
-import { normalizePhone, supabase } from './supabase.js?v=20261120-complete-polish';
+import { normalizePhone, supabase } from './supabase.js?v=20261209-realtime';
 
 class EventBus {
   constructor() { this.listeners = {}; }
@@ -389,6 +389,14 @@ class Store {
   getCustomerById(id) { return this.customers.find(customer => customer.id === id) || null; }
   getServices() { return this.services; }
   getBusinessSettings() { return this.businessSettings ? { ...this.businessSettings } : null; }
+
+  async askLaundryAssistant(question, context) {
+    if (this.currentUser?.role !== 'admin') throw new Error('Asisten AI hanya tersedia untuk akun pemilik.');
+    return supabase.request('/functions/v1/laundry-ai', {
+      method: 'POST',
+      body: { question, context },
+    });
+  }
 
   async saveBusinessSettings({ businessName, phone, whatsapp, address, openHours }) {
     if (this.currentUser?.role !== 'admin') throw new Error('Hanya pemilik yang dapat mengubah pengaturan usaha.');

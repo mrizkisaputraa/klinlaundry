@@ -47,8 +47,8 @@ android {
         applicationId = "id.klinlaundry.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 11
+        versionName = "1.9.1"
         buildConfigField("String", "SUPABASE_URL", (readWebSupabaseConfig("SUPABASE_URL") ?: supabaseConfig.getProperty("SUPABASE_URL") ?: "https://pyrmohjcmvaujoyhelrl.supabase.co").toBuildConfigLiteral())
         buildConfigField("String", "SUPABASE_ANON_KEY", (readWebSupabaseConfig("SUPABASE_PUBLISHABLE_KEY") ?: supabaseConfig.getProperty("SUPABASE_ANON_KEY") ?: "").toBuildConfigLiteral())
     }

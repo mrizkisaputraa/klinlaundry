@@ -1,4 +1,4 @@
-const CACHE_NAME = 'klinlaundry-shell-v20';
+const CACHE_NAME = 'klinlaundry-shell-v24';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const SHELL_FILES = [
   './js/customer.js',
   './js/cashier.js',
   './js/owner.js',
+  './js/order-forecast.js',
   './js/order-rules.js',
   './js/reset-password.js',
   './assets/logo.jpg',

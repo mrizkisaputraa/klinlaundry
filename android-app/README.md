@@ -1,6 +1,6 @@
 # KlinLaundry Android
 
-APK Android menampilkan website KlinLaundry yang sama dengan versi browser. Saat APK dibangun, Gradle otomatis menyalin `index.html`, `reset-password.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, dan `assets/` terbaru dari folder proyek utama. Versi antarmuka APK mengikuti sumber web pada saat build; setelah mengubah berkas web, jalankan kembali aplikasi dari Android Studio atau bangun dan pasang APK debug terbaru.
+APK Android memakai alur, akun, dan data yang sama dengan versi browser, dengan tata letak khusus ponsel seperti bilah aplikasi ringkas, navigasi bawah, dan kartu yang nyaman disentuh. Saat APK dibangun, Gradle otomatis menyalin `index.html`, `reset-password.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, dan `assets/` terbaru dari folder proyek utama. Tampilan APK mengikuti sumber web pada saat build; setelah mengubah berkas web, bangun dan pasang APK terbaru.
 
 Versi web dan APK memakai URL proyek serta publishable key Supabase yang sama dari `../js/supabase-config.js`. Perubahan data pesanan, layanan, dan profil tersimpan di Supabase sehingga muncul di kedua platform setelah data dimuat ulang (sinkronisasi otomatis aplikasi berjalan berkala). Memperbarui tampilan atau kode antarmuka memerlukan build dan pemasangan APK baru.
 

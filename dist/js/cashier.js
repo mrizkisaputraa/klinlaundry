@@ -4,7 +4,7 @@
  * browser receipt printing and periodic Supabase refresh.
  */
 
-import { store, realtimeBus, showAppError, escapeHtml, formatOrderStatus } from './store.js';
+import { store, realtimeBus, showAppError, escapeHtml, formatOrderStatus } from './store.js?v=20261209-realtime';
 import { isValidServiceQuantity } from './order-rules.js';
 
 export class CashierPortal {

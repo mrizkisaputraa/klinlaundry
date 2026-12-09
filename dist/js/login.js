@@ -3,7 +3,7 @@
  * Supabase Auth flows: Google/email-password for customers and email/password for staff.
  */
 
-import { store, showAppError, escapeHtml } from './store.js';
+import { store, showAppError, escapeHtml } from './store.js?v=20261209-realtime';
 
 export class LoginPortal {
   constructor(containerId, onLoginSuccess) {

@@ -10,6 +10,9 @@ class SupabaseRestClient {
     this.key = SUPABASE_PUBLISHABLE_KEY.trim();
     this.session = this.readSession();
     this.refreshPromise = null;
+    this.realtimeClient = null;
+    this.realtimeChannel = null;
+    this.realtimeSdkPromise = null;
   }
 
   isConfigured() {
@@ -27,6 +30,9 @@ class SupabaseRestClient {
   saveSession(session) {
     this.session = session;
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    if (session?.access_token && this.realtimeClient) {
+      Promise.resolve(this.realtimeClient.realtime.setAuth(session.access_token)).catch(() => {});
+    }
   }
 
   clearSession() {
@@ -224,6 +230,7 @@ class SupabaseRestClient {
   }
 
   async signOut() {
+    await this.unsubscribeFromChanges();
     const session = this.session;
     const accessToken = session?.access_token;
     this.clearSession();
@@ -251,6 +258,77 @@ class SupabaseRestClient {
       if (list.length < pageSize) break;
     }
     return rows;
+  }
+
+  async subscribeToChanges(tables, { onChange, onStatus } = {}) {
+    if (!this.isConfigured() || !this.session?.access_token) return false;
+
+    if (!this.realtimeSdkPromise) {
+      // Load Realtime only for signed-in users so the rest of the app still works
+      // if the optional SDK CDN is unavailable.
+      this.realtimeSdkPromise = import('https://esm.sh/@supabase/supabase-js@2.120.0?bundle')
+        .then(({ createClient }) => createClient(this.url, this.key, {
+          accessToken: () => this.getRealtimeAccessToken(),
+          auth: {
+            autoRefreshToken: false,
+            persistSession: false,
+            detectSessionInUrl: false,
+          },
+        }));
+    }
+
+    try {
+      this.realtimeClient = await this.realtimeSdkPromise;
+    } catch (error) {
+      this.realtimeSdkPromise = null;
+      throw error;
+    }
+    if (!this.session?.access_token) return false;
+    await this.realtimeClient.realtime.setAuth(await this.getRealtimeAccessToken());
+    if (!this.session?.access_token) return false;
+    await this.unsubscribeFromChanges();
+
+    let channel = this.realtimeClient.channel(`klinlaundry-workspace-${this.session.user?.id || 'user'}`);
+    for (const table of tables) {
+      for (const event of ['INSERT', 'UPDATE']) {
+        channel = channel.on('postgres_changes', {
+          event,
+          schema: 'public',
+          table,
+        }, payload => onChange?.(payload));
+      }
+    }
+    this.realtimeChannel = channel;
+    channel.subscribe((status, error) => onStatus?.(status, error));
+    return true;
+  }
+
+  async unsubscribeFromChanges() {
+    const channel = this.realtimeChannel;
+    this.realtimeChannel = null;
+    if (!channel || !this.realtimeClient) return;
+    try {
+      await this.realtimeClient.removeChannel(channel);
+    } catch {
+      // Local logout must finish even if the Realtime socket is already closed.
+    }
+  }
+
+  async getRealtimeAccessToken() {
+    let token = this.session?.access_token;
+    if (!token) return null;
+
+    try {
+      const encodedPayload = token.split('.')[1];
+      const payload = JSON.parse(atob(encodedPayload.replace(/-/g, '+').replace(/_/g, '/')));
+      if (navigator.onLine !== false && Number(payload.exp) <= Math.floor(Date.now() / 1000) + 90) {
+        const refreshed = await this.refreshSession();
+        if (refreshed) token = this.session?.access_token;
+      }
+    } catch {
+      // If the token format cannot be decoded, use the current session token.
+    }
+    return token || null;
   }
 
   async trackGuestOrder(code, phoneLast4 = '') {

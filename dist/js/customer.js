@@ -4,7 +4,7 @@
  * and accessibility mode for senior users.
  */
 
-import { store, realtimeBus, showAppError, formatOrderStatus, escapeHtml } from './store.js';
+import { store, realtimeBus, showAppError, formatOrderStatus, escapeHtml } from './store.js?v=20261209-realtime';
 
 export class CustomerPortal {
   constructor(containerId) {

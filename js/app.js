@@ -5,11 +5,12 @@
 
 // Keep the same module URL used by the portal modules so they share one store
 // instance and one realtime event bus.
-import { store, realtimeBus, escapeHtml, showAppError } from './store.js';
-import { CustomerPortal } from './customer.js?v=20261126-customer-calculator-v1';
-import { CashierPortal } from './cashier.js?v=20261127-receipt-modal-v2';
-import { OwnerPortal } from './owner.js?v=20261125-staff-nav-fix';
-import { LoginPortal } from './login.js?v=20261124-login-cleanup';
+import { store, realtimeBus, escapeHtml, showAppError } from './store.js?v=20261209-realtime';
+import { supabase } from './supabase.js?v=20261209-realtime';
+import { CustomerPortal } from './customer.js?v=20261209-realtime';
+import { CashierPortal } from './cashier.js?v=20261209-realtime';
+import { OwnerPortal } from './owner.js?v=20261209-realtime';
+import { LoginPortal } from './login.js?v=20261209-realtime';
 
 class App {
   constructor() {
@@ -18,6 +19,11 @@ class App {
     this.isNativeApp = false;
     this.isDarkMode = false;
     this.syncTimer = null;
+    this.realtimeRefreshTimer = null;
+    this.realtimeConnectPromise = null;
+    this.realtimeActive = false;
+    this.realtimeConnected = false;
+    this.pendingRealtimeRefresh = false;
     this.isLoggingOut = false;
     this.syncPromise = null;
     this.lastSyncedAt = null;
@@ -124,8 +130,7 @@ class App {
   async logout() {
     if (this.isLoggingOut) return;
     this.isLoggingOut = true;
-    if (this.syncTimer) clearInterval(this.syncTimer);
-    this.syncTimer = null;
+    this.stopSync();
     try {
       await store.logout();
       this.showToast('Keluar', 'Anda telah keluar dari akun.', 'info');
@@ -153,7 +158,7 @@ class App {
     this.isNativeApp = location.protocol === 'https:'
       && location.hostname === 'appassets.androidplatform.net';
     document.documentElement.classList.toggle('native-app', this.isNativeApp);
-    document.documentElement.classList.add('public-website');
+    document.documentElement.classList.toggle('public-website', !this.isNativeApp);
 
     const container = document.getElementById('main-app-container');
     const frameButton = document.getElementById('btn-toggle-frame');
@@ -216,7 +221,11 @@ class App {
     }
     const renderRole = () => {
       this.activeRole = role;
-      document.documentElement.classList.toggle('public-website', ['login', 'customer', 'cashier', 'owner'].includes(role));
+      if (this.isNativeApp) document.documentElement.dataset.nativeRole = role;
+      document.documentElement.classList.toggle(
+        'public-website',
+        !this.isNativeApp && ['login', 'customer', 'cashier', 'owner'].includes(role),
+      );
       this.loginPortal.isActive = role === 'login';
       this.customerPortal.isActive = role === 'customer';
       this.cashierPortal.isActive = role === 'cashier';
@@ -289,15 +298,81 @@ class App {
     });
     realtimeBus.on('data_refreshed', () => {
       this.lastSyncedAt = new Date();
-      if (navigator.onLine !== false) this.updateConnectionStatus('online');
+      if (navigator.onLine !== false) this.updateConnectionStatus(this.realtimeConnected ? 'realtime' : 'fallback');
     });
+    realtimeBus.on('user_logged_in', () => this.startSync());
+    realtimeBus.on('user_logged_out', () => this.stopSync());
   }
 
   startSync() {
-    if (this.syncTimer) return;
+    if (!store.getCurrentUser() || this.realtimeActive) return;
+    this.realtimeActive = true;
+    this.setSyncInterval(30000);
+    this.startRealtimeSync();
+  }
+
+  stopSync() {
+    this.realtimeActive = false;
+    this.realtimeConnected = false;
+    this.pendingRealtimeRefresh = false;
+    if (this.syncTimer) clearInterval(this.syncTimer);
+    if (this.realtimeRefreshTimer) clearTimeout(this.realtimeRefreshTimer);
+    this.syncTimer = null;
+    this.realtimeRefreshTimer = null;
+  }
+
+  setSyncInterval(interval) {
+    if (this.syncTimer) clearInterval(this.syncTimer);
     this.syncTimer = setInterval(() => {
-      if (!document.hidden) this.refreshWorkspace();
-    }, 30000);
+      if (document.hidden) return;
+      this.refreshWorkspace();
+      if (!this.realtimeConnected) this.startRealtimeSync();
+    }, interval);
+  }
+
+  startRealtimeSync() {
+    if (!this.realtimeActive || !store.getCurrentUser() || this.realtimeConnectPromise) return;
+    const tables = [
+      'profiles', 'customers', 'services', 'orders', 'order_items',
+      'payments', 'order_status_history', 'notifications', 'business_settings',
+    ];
+    this.realtimeConnectPromise = supabase.subscribeToChanges(tables, {
+      onChange: () => this.scheduleRealtimeRefresh(),
+      onStatus: (status, error) => {
+        if (!this.realtimeActive) return;
+        if (status === 'SUBSCRIBED') {
+          this.realtimeConnected = true;
+          this.setSyncInterval(120000);
+          this.updateConnectionStatus('realtime');
+        } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
+          this.realtimeConnected = false;
+          this.setSyncInterval(30000);
+          if (navigator.onLine !== false) this.updateConnectionStatus('fallback');
+          if (error) console.warn('Supabase Realtime terputus; sinkronisasi berkala tetap berjalan.', error);
+        }
+      },
+    }).catch(error => {
+      this.realtimeConnected = false;
+      this.setSyncInterval(30000);
+      if (this.realtimeActive && navigator.onLine !== false) this.updateConnectionStatus('fallback');
+      console.warn('Supabase Realtime tidak tersedia; sinkronisasi berkala tetap berjalan.', error);
+    }).finally(() => {
+      this.realtimeConnectPromise = null;
+    });
+  }
+
+  scheduleRealtimeRefresh() {
+    if (!this.realtimeActive) return;
+    if (this.realtimeRefreshTimer) clearTimeout(this.realtimeRefreshTimer);
+    this.realtimeRefreshTimer = setTimeout(() => {
+      this.realtimeRefreshTimer = null;
+      if (!this.realtimeActive || !store.getCurrentUser()) return;
+      if (this.syncPromise) {
+        this.pendingRealtimeRefresh = true;
+        return;
+      }
+      this.refreshWorkspace();
+    }, 300);
   }
 
   async refreshWorkspace({ notify = false } = {}) {
@@ -313,7 +388,7 @@ class App {
       try {
         await store.refreshWorkspace();
         this.lastSyncedAt = new Date();
-        this.updateConnectionStatus('online');
+        this.updateConnectionStatus(this.realtimeConnected ? 'realtime' : 'fallback');
         return true;
       } catch (error) {
         this.updateConnectionStatus(navigator.onLine === false ? 'offline' : 'error');
@@ -321,6 +396,12 @@ class App {
         return false;
       } finally {
         this.syncPromise = null;
+        if (this.pendingRealtimeRefresh) {
+          this.pendingRealtimeRefresh = false;
+          setTimeout(() => {
+            if (this.realtimeActive) this.refreshWorkspace();
+          }, 50);
+        }
       }
     })();
     return this.syncPromise;
@@ -332,6 +413,8 @@ class App {
       connecting: { label: 'Menghubungkan', title: 'Menghubungkan ke Supabase.' },
       syncing: { label: 'Sinkronisasi…', title: 'Sedang memuat data terbaru.' },
       online: { label: 'Online', title: 'Koneksi aktif dan data tersinkron.' },
+      realtime: { label: 'Realtime', title: 'Perubahan database diterima langsung melalui Supabase Realtime.' },
+      fallback: { label: 'Sinkronisasi berkala', title: 'Realtime belum tersambung. Data diperbarui berkala sebagai cadangan.' },
       offline: { label: 'Offline', title: 'Koneksi internet terputus. Perubahan belum dikirim.' },
       error: { label: 'Sinkronisasi gagal', title: 'Tidak dapat memuat data dari Supabase. Coba muat ulang.' },
     };
@@ -364,6 +447,7 @@ class App {
     });
     window.addEventListener('online', async () => {
       this.updateConnectionStatus('syncing');
+      if (store.getCurrentUser()) this.startRealtimeSync();
       const refreshed = await this.refreshWorkspace();
       if (refreshed) this.showToast('Koneksi pulih', 'Data berhasil disinkronkan kembali.', 'success');
     });

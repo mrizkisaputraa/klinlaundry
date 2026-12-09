@@ -1,2 +1,5 @@
 [functions.track-order]
 verify_jwt = false
+
+[functions.laundry-ai]
+verify_jwt = false

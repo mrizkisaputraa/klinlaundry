@@ -1,0 +1,67 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Brand sparkle -->
+    <path
+        android:fillColor="#FFF4C7"
+        android:pathData="M32,33 L34.5,39.2 L40.5,41.5 L34.5,44 L32,50 L29.5,44 L23.5,41.5 L29.5,39.2 Z" />
+    <path
+        android:fillColor="#C7FFF4"
+        android:pathData="M39,48 L40.5,51.5 L44,53 L40.5,54.5 L39,58 L37.5,54.5 L34,53 L37.5,51.5 Z" />
+
+    <!-- Water drop with a dark outline for crisp contrast on the launcher. -->
+    <path
+        android:fillColor="#29C7B5"
+        android:strokeColor="#075E5B"
+        android:strokeWidth="2.5"
+        android:strokeLineJoin="round"
+        android:pathData="M54,20 C47.5,30 36.5,42.8 36.5,53 C36.5,63.2 44,69.5 54,69.5 C64,69.5 71.5,63.2 71.5,53 C71.5,42.8 60.5,30 54,20 Z" />
+    <path
+        android:fillColor="#70E1D0"
+        android:pathData="M52.5,28 C47,36 41,44 41,52 C41,56 42.2,59.3 44.5,61.8 C43.5,55.5 48.7,45 55.8,35.2 C54.5,32.7 53.3,30.2 52.5,28 Z" />
+    <path
+        android:fillColor="#D9FFF7"
+        android:pathData="M61,38 C65,43.5 67.5,48 67.5,51 C67.5,52.5 66.8,53.5 65.5,54 C64.7,49.7 62.7,45 59.4,40.2 Z" />
+
+    <!-- Three softly folded towels; dark seams preserve detail at small sizes. -->
+    <path
+        android:fillColor="#F5FFFC"
+        android:strokeColor="#075E5B"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round"
+        android:pathData="M29,59 L63.5,54.5 C66.2,54.1 68.1,54.7 70.2,56.4 L80.3,64.8 C83,67 82.5,70 79.7,71.7 L69.1,77.6 C66.8,78.9 64.8,79.1 62.1,78.2 L29.4,67.2 C25.7,66 25.5,61.1 29,59 Z" />
+    <path
+        android:fillColor="#A7EEE3"
+        android:strokeColor="#075E5B"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round"
+        android:pathData="M28.5,67 L62.1,78.2 C64.8,79.1 66.8,78.9 69.1,77.6 L80,71.5 L80,76 C80,78.2 78.9,79.8 76.7,81 L68.5,85.5 C66,86.9 63.8,87 61.2,86.1 L30.8,76 C27.5,74.9 26.4,72.6 27,69.6 Z" />
+    <path
+        android:fillColor="#E7FBF6"
+        android:strokeColor="#075E5B"
+        android:strokeWidth="2.4"
+        android:strokeLineJoin="round"
+        android:pathData="M28,75 L61.2,86.1 C63.8,87 66,86.9 68.5,85.5 L78.4,80 L78.4,82.2 C78.4,84.2 77.3,85.8 75.2,87 L68.2,90.8 C65.9,92.1 63.5,92.3 61,91.4 L31.1,81.5 C27.8,80.4 26.8,78.3 27.3,75.7 Z" />
+
+    <!-- Towel folds -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#087770"
+        android:strokeWidth="2.7"
+        android:strokeLineCap="round"
+        android:pathData="M64,68 L73,66" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#087770"
+        android:strokeWidth="2.7"
+        android:strokeLineCap="round"
+        android:pathData="M64,76 L73,74" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#087770"
+        android:strokeWidth="2.7"
+        android:strokeLineCap="round"
+        android:pathData="M63,84 L71,82" />
+</vector>

@@ -4,13 +4,18 @@
  * service catalog manager, and status audit trail.
  */
 
-import { store, realtimeBus, showAppError, formatOrderStatus, escapeHtml } from './store.js';
+import { store, realtimeBus, showAppError, formatOrderStatus, escapeHtml } from './store.js?v=20261209-realtime';
+import { forecastDailyOrders } from './order-forecast.js';
 
 export class OwnerPortal {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
     this.isActive = false;
     this.currentView = 'overview';
+    this.aiQuestion = '';
+    this.aiAnswer = '';
+    this.aiError = '';
+    this.aiBusy = false;
 
     realtimeBus.on('data_refreshed', () => {
       if (this.isActive) this.render();
@@ -23,6 +28,10 @@ export class OwnerPortal {
     const metrics = store.getRevenueMetrics();
     const services = store.getServices();
     const orders = store.getOrders();
+    const orderForecast = forecastDailyOrders(orders);
+    const forecastBarMax = orderForecast.available
+      ? orderForecast.daily.reduce((maximum, item) => Math.max(maximum, item.count), 0)
+      : 0;
     const staffRequests = store.getStaffAccessRequests();
     const staffRequestError = store.hasStaffAccessRequestError();
     const businessSettings = store.getBusinessSettings() || {};
@@ -232,6 +241,66 @@ export class OwnerPortal {
               </div>
             </div>
           </div>
+
+          <section class="ml-forecast-card" data-owner-panel="overview" aria-labelledby="ml-forecast-title" ${this.currentView !== 'overview' ? 'hidden' : ''}>
+            <div class="ml-forecast-heading">
+              <div>
+                <span class="ml-forecast-eyebrow">MACHINE LEARNING · REGRESI RIDGE</span>
+                <h3 id="ml-forecast-title">Prediksi Pesanan 7 Hari</h3>
+                <p>Regresi ridge belajar dari jumlah pesanan harian selama 56 hari terakhir.</p>
+              </div>
+              ${orderForecast.available ? `
+                <div class="ml-forecast-total">
+                  <span>Perkiraan total</span>
+                  <strong>${orderForecast.total} pesanan</strong>
+                </div>
+              ` : ''}
+            </div>
+            ${orderForecast.available ? `
+              <div class="ml-forecast-list">
+                ${orderForecast.daily.map(day => {
+                  const width = forecastBarMax ? Math.round((day.count / forecastBarMax) * 100) : 0;
+                  return `
+                    <div class="ml-forecast-row">
+                      <span class="ml-forecast-day">${day.label}</span>
+                      <span class="ml-forecast-track" aria-hidden="true"><span style="width: ${width}%;"></span></span>
+                      <strong class="ml-forecast-count">${day.count}</strong>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+              <div class="ml-forecast-footnote">
+                Model dilatih dari ${orderForecast.orderCount} pesanan aktif pada ${orderForecast.activeDays} hari. MAE data latih: ${orderForecast.mae.toFixed(1)} pesanan/hari; hasil ini perkiraan, bukan jaminan.
+              </div>
+            ` : `
+              <div class="ml-forecast-empty">
+                <strong>Riwayat belum cukup untuk melatih model.</strong>
+                <span>${orderForecast.reason} Pesanan yang dibatalkan tidak dihitung.</span>
+                <small>Data pesanan diproses di perangkat ini; informasi pelanggan tidak digunakan.</small>
+              </div>
+            `}
+          </section>
+
+          <section class="owner-ai-card" data-owner-panel="overview" aria-labelledby="owner-ai-title" ${this.currentView !== 'overview' ? 'hidden' : ''}>
+            <div class="owner-ai-heading">
+              <div>
+                <span class="owner-ai-eyebrow">ASISTEN AI</span>
+                <h3 id="owner-ai-title">Tanya tentang usaha laundry</h3>
+                <p>Tanyakan ide promosi atau cara membaca ringkasan operasional usaha.</p>
+              </div>
+            </div>
+            <form id="form-owner-ai" class="owner-ai-form">
+              <label for="owner-ai-question">Pertanyaan</label>
+              <textarea id="owner-ai-question" name="question" rows="3" maxlength="1000" required placeholder="Contoh: Apa yang bisa saya lakukan untuk meningkatkan pesanan minggu ini?" ${this.aiBusy ? 'disabled' : ''}>${escapeHtml(this.aiQuestion)}</textarea>
+              <div class="owner-ai-form-footer">
+                <small>Angka ringkasan dashboard dan pertanyaan dikirim ke OpenAI. Jangan masukkan nama, nomor HP, alamat, atau catatan pelanggan.</small>
+                <button class="btn-primary" type="submit" ${this.aiBusy ? 'disabled' : ''}>${this.aiBusy ? 'Menyiapkan jawaban…' : 'Tanya Asisten AI'}</button>
+              </div>
+            </form>
+            ${this.aiBusy ? '<p class="owner-ai-status" role="status">Asisten sedang menyiapkan jawaban…</p>' : ''}
+            ${this.aiError ? `<div class="owner-ai-error" role="alert">${escapeHtml(this.aiError)}</div>` : ''}
+            ${this.aiAnswer ? `<div class="owner-ai-answer" aria-live="polite"><strong>Jawaban Asisten</strong><p>${escapeHtml(this.aiAnswer)}</p></div>` : ''}
+          </section>
 
           <!-- Service Catalog Management Table -->
           <div class="active-order-card owner-service-catalog" id="owner-services" data-owner-panel="services" ${this.currentView !== 'services' ? 'hidden' : ''}>
@@ -454,6 +523,47 @@ export class OwnerPortal {
           if (btn.isConnected) btn.disabled = false;
         }
       });
+    });
+
+    const aiForm = this.container.querySelector('#form-owner-ai');
+    aiForm?.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (this.aiBusy) return;
+      const question = String(new FormData(aiForm).get('question') || '').trim();
+      if (!question) return;
+
+      const metrics = store.getRevenueMetrics();
+      const forecast = forecastDailyOrders(store.getOrders());
+      const context = {
+        todayRevenue: metrics.todayRevenue,
+        ordersToday: metrics.totalOrdersToday,
+        inProgressCount: metrics.inProgressCount,
+        readyCount: metrics.readyCount,
+        cashTotal: metrics.cashTotal,
+        nonCashTotal: metrics.nonCashTotal,
+        ordersLast7Days: metrics.orderCountsByDay,
+        revenueLast7Days: metrics.revenueTrend,
+        forecastNext7Days: forecast.available
+          ? forecast.daily.map(day => ({ day: day.label, orders: day.count }))
+          : null,
+      };
+
+      this.aiQuestion = question;
+      this.aiAnswer = '';
+      this.aiError = '';
+      this.aiBusy = true;
+      this.render();
+
+      try {
+        const result = await store.askLaundryAssistant(question, context);
+        this.aiAnswer = String(result?.answer || '').trim();
+        if (!this.aiAnswer) this.aiError = 'Jawaban AI kosong. Coba ajukan pertanyaan yang lebih spesifik.';
+      } catch (error) {
+        this.aiError = error?.message || 'Asisten AI belum dapat menjawab. Periksa konfigurasi Supabase lalu coba lagi.';
+      } finally {
+        this.aiBusy = false;
+        this.render();
+      }
     });
 
     // Export report
